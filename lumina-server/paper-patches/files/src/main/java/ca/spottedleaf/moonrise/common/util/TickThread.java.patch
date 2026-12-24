@@ -1,0 +1,93 @@
+--- a/src/main/java/ca/spottedleaf/moonrise/common/util/TickThread.java
++++ b/src/main/java/ca/spottedleaf/moonrise/common/util/TickThread.java
+@@ -93,6 +_,15 @@
+         }
+     }
+ 
++    // Lumina start - Thread checks
++    public static void ensureTickThread(final net.minecraft.server.level.ServerLevel world, final String reason) {
++        if (!TickThread.isTickThreadFor(world)) {
++            LOGGER.error("Thread " + Thread.currentThread().getName() + " failed main thread check: " + reason + " @ world " + world.getWorld().getName(), new Throwable());
++            throw new IllegalStateException(reason);
++        }
++    }
++    // Lumina end - Thread checks
++
+     public final int id; /* We don't override getId as the spec requires that it be unique (with respect to all other threads) */
+ 
+     private static final AtomicInteger ID_GENERATOR = new AtomicInteger();
+@@ -123,50 +_,61 @@
+     }
+ 
+     public static boolean isShutdownThread() {
+-        return false;
++        return Thread.currentThread() instanceof com.nebulapowered.lumina.threadedregions.WorldShutdownThread; // Lumina - Thread checks
+     }
+ 
+     public static boolean isTickThreadFor(final Level world, final BlockPos pos) {
+-        return isTickThread();
++        return isTickThreadFor(world); // Lumina - Thread checks
+     }
+ 
+     public static boolean isTickThreadFor(final Level world, final BlockPos pos, final int blockRadius) {
+-        return isTickThread();
++        return isTickThreadFor(world); // Lumina - Thread checks
+     }
+ 
+     public static boolean isTickThreadFor(final Level world, final ChunkPos pos) {
+-        return isTickThread();
++        return isTickThreadFor(world); // Lumina - Thread checks
+     }
+ 
+     public static boolean isTickThreadFor(final Level world, final Vec3 pos) {
+-        return isTickThread();
++        return isTickThreadFor(world); // Lumina - Thread checks
+     }
+ 
+     public static boolean isTickThreadFor(final Level world, final int chunkX, final int chunkZ) {
+-        return isTickThread();
++        return isTickThreadFor(world); // Lumina - Thread checks
+     }
+ 
+     public static boolean isTickThreadFor(final Level world, final AABB aabb) {
+-        return isTickThread();
++        return isTickThreadFor(world); // Lumina - Thread checks
+     }
+ 
+     public static boolean isTickThreadFor(final Level world, final double blockX, final double blockZ) {
+-        return isTickThread();
++        return isTickThreadFor(world); // Lumina - Thread checks
+     }
+ 
+     public static boolean isTickThreadFor(final Level world, final Vec3 position, final Vec3 deltaMovement, final int buffer) {
+-        return isTickThread();
++        return isTickThreadFor(world); // Lumina - Thread checks
+     }
+ 
+     public static boolean isTickThreadFor(final Level world, final int fromChunkX, final int fromChunkZ, final int toChunkX, final int toChunkZ) {
+-        return isTickThread();
++        return isTickThreadFor(world); // Lumina - Thread checks
+     }
+ 
+     public static boolean isTickThreadFor(final Level world, final int chunkX, final int chunkZ, final int radius) {
+-        return isTickThread();
++        return isTickThreadFor(world); // Lumina - Thread checks
+     }
+ 
+     public static boolean isTickThreadFor(final Entity entity) {
+-        return isTickThread();
+-    }
++        return isTickThreadFor(entity.level()); // Lumina - Thread checks
++    }
++
++    // Lumina start - Thread checks
++    public static boolean isTickThreadFor(final Level world) {
++        final net.minecraft.server.level.ServerLevel tickingWorld = com.nebulapowered.lumina.threadedregions.TickRegionScheduler.getCurrentWorld();
++        if (tickingWorld == null) {
++            return isShutdownThread();
++        }
++        return world == tickingWorld;
++    }
++    // Lumina end - Thread checks
++
+ }

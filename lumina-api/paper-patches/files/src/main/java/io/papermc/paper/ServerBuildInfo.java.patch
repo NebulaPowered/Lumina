@@ -1,0 +1,13 @@
+--- a/src/main/java/io/papermc/paper/ServerBuildInfo.java
++++ b/src/main/java/io/papermc/paper/ServerBuildInfo.java
+@@ -17,6 +_,10 @@
+      * The brand id for Paper.
+      */
+     Key BRAND_PAPER_ID = Key.key("papermc", "paper");
++    /**
++     * The brand id for Lumina.
++     */
++    Key BRAND_LUMINA_ID = Key.key("nebula", "lumina"); // Lumina - Rebrand
+ 
+     /**
+      * Gets the {@code ServerBuildInfo}.

@@ -1,0 +1,10 @@
+--- a/net/minecraft/server/level/ServerLevel.java
++++ b/net/minecraft/server/level/ServerLevel.java
+@@ -611,6 +_,7 @@
+     }
+     // Paper end - chunk tick iteration
+ 
++    public final com.nebulapowered.lumina.threadedregions.RegionizedWorldData lumina$regionizedWorldData = new com.nebulapowered.lumina.threadedregions.RegionizedWorldData(this); // Lumina - World Threading
+     public ServerLevel(
+         final MinecraftServer server,
+         final Executor executor,

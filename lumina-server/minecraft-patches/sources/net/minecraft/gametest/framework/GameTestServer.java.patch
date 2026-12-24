@@ -1,0 +1,16 @@
+--- a/net/minecraft/gametest/framework/GameTestServer.java
++++ b/net/minecraft/gametest/framework/GameTestServer.java
+@@ -252,8 +_,11 @@
+     }
+ 
+     @Override
+-    protected void tickServer(final BooleanSupplier haveTime) {
+-        super.tickServer(haveTime);
++    // Lumina start - World Threading
++    public void tickServer(final long startTime, final long scheduledEnd, final long targetBuffer, final ServerLevel world) {
++        if (true) throw new UnsupportedOperationException();
++        super.tickServer(startTime, scheduledEnd, targetBuffer, world);
++        // Lumina end - World Threading
+         ServerLevel level = this.overworld();
+         if (!this.haveTestsStarted()) {
+             this.startTests(level);
