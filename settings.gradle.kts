@@ -23,7 +23,7 @@ if (!file(".git").exists()) {
          zip from GitHub.
          
          Built Lumina jars are available for download at
-         https://github.com/MoonlightPowered/Lumina
+         https://github.com/NebulaPowered/Lumina
         ===================================================
     """.trimIndent()
     error(errorText)

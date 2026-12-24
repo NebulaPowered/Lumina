@@ -1,0 +1,8 @@
+--- a/.checkstyle/ignored_directories.txt
++++ b/.checkstyle/ignored_directories.txt
+@@ -111,3 +_,5 @@
+ paper-api/src/test/java/org/bukkit/conversations/
+ paper-api/src/test/java/org/bukkit/metadata/
+ paper-api/src/test/java/org/bukkit/util/
++lumina-api/src/main/java/com/nebulapowered/lumina/
++lumina-api/src/test/java/com/nebulapowered/lumina/
