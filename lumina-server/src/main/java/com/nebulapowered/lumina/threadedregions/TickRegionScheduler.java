@@ -66,11 +66,11 @@ public class TickRegionScheduler {
             // on Linux, thread affinity is copied from the parent thread - but we do not want that, so we need
             // to adjust the thread affinity of child threads
             // the group allows the numa instance to accurately collect the child threads
-            private final ThreadGroup threadGroup = new ThreadGroup("Folia Region Scheduler ThreadGroup");
+            private final ThreadGroup threadGroup = new ThreadGroup("Lumina Region Scheduler ThreadGroup");
 
             @Override
             public Thread newThread(final Runnable run) {
-                final Thread ret = new TickThreadRunner(this.threadGroup, run, "Folia Region Scheduler Thread #" + this.idGenerator.getAndIncrement());
+                final Thread ret = new TickThreadRunner(this.threadGroup, run, "Lumina Region Scheduler Thread #" + this.idGenerator.getAndIncrement());
                 ret.setUncaughtExceptionHandler(TickRegionScheduler.this::uncaughtException);
                 return ret;
             }
