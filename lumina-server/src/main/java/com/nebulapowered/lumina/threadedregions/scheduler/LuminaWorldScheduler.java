@@ -2,11 +2,10 @@ package com.nebulapowered.lumina.threadedregions.scheduler;
 
 import ca.spottedleaf.concurrentutil.util.ConcurrentUtil;
 import com.nebulapowered.lumina.threadedregions.RegionizedServer;
-import com.nebulapowered.lumina.threadedregions.RegionizedWorldData;
-import com.nebulapowered.lumina.threadedregions.TickRegionScheduler;
 import io.papermc.paper.threadedregions.scheduler.RegionScheduler;
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import net.minecraft.server.level.ServerLevel;
 import org.bukkit.Bukkit;
 import org.bukkit.World;
 import org.bukkit.craftbukkit.CraftWorld;
@@ -36,11 +35,14 @@ public final class LuminaWorldScheduler implements RegionScheduler {
     }
 
     private static void scheduleInternalOnRegion(final LocationScheduledTask task, final long delay) {
-        RegionizedWorldData data = TickRegionScheduler.getCurrentRegionizedWorldData();
-        if (data == null) {
-            throw new IllegalStateException("World region does not exist");
+        final World world = task.world;
+        if (world == null) {
+            // cancelled
+            return;
         }
-        data.regionScheduler.queueTask(task, delay);
+
+        // Lumina - the scheduler is taken from the world of the task, not from the current region
+        ((CraftWorld) world).getHandle().lumina$regionizedWorldData.regionScheduler.queueTask(task, delay);
     }
 
     private static void scheduleInternalOffRegion(final LocationScheduledTask task, final long delay) {
@@ -136,12 +138,8 @@ public final class LuminaWorldScheduler implements RegionScheduler {
         return ret;
     }
 
-    public void tick() {
-        RegionizedWorldData data = TickRegionScheduler.getCurrentRegionizedWorldData();
-        if (data == null) {
-            throw new IllegalStateException("World region does not exist");
-        }
-        data.regionScheduler.tick();
+    public void tick(final ServerLevel world) {
+        world.lumina$regionizedWorldData.regionScheduler.tick();
     }
 
     public static final class Scheduler { // Lumina - public, held by the world data

@@ -270,7 +270,7 @@
 +                net.minecraft.network.PacketProcessor packetProcessor = ((org.bukkit.craftbukkit.entity.CraftPlayer)player.getBukkitEntity()).packetProcessor;
 +                while (ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(player) && packetProcessor.executeSinglePacket());
 +            }
-+            ((com.nebulapowered.lumina.threadedregions.scheduler.LuminaWorldScheduler)org.bukkit.Bukkit.getRegionScheduler()).tick();
++            ((com.nebulapowered.lumina.threadedregions.scheduler.LuminaWorldScheduler)org.bukkit.Bukkit.getRegionScheduler()).tick(region.world);
 +            // now run all the entity schedulers
 +            for (io.papermc.paper.threadedregions.EntityScheduler scheduler : region.world.lumina$regionizedWorldData.entitySchedulerTickList.getAllSchedulers()) {
 +                net.minecraft.world.entity.Entity handle = scheduler.entity.getHandleRaw();
