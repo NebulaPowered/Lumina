@@ -280,58 +280,56 @@ public final class RegionizedServer {
     }
 
     private void tickConnections() {
-        throw new UnsupportedOperationException("Not implemented"); // FIXME: Lumina
-        // final List<Connection> connections = new ArrayList<>(this.connections);
-        // Collections.shuffle(connections); // shuffle to prevent people from "gaming" the server by re-logging
-        // for (final Connection conn : connections) {
-        //     if (!conn.becomeActive()) {
-        //         continue;
-        //     }
-        //
-        //     if (isNotOwnedByGlobalRegion(conn)) {
-        //         // we actually require that the owning regions remove the connection for us, as it is possible
-        //         // that ownership is transferred back to us
-        //         continue;
-        //     }
-        //
-        //     if (!conn.isConnected()) {
-        //         this.removeConnection(conn);
-        //         conn.handleDisconnection();
-        //         continue;
-        //     }
-        //
-        //     try {
-        //         conn.tick();
-        //     } catch (final Exception exception) {
-        //         if (conn.isMemoryConnection()) {
-        //             throw new ReportedException(CrashReport.forThrowable(exception, "Ticking memory connection"));
-        //         }
-        //
-        //         LOGGER.warn("Failed to handle packet for {}", conn.getLoggableAddress(MinecraftServer.getServer().logIPs()), exception);
-        //         MutableComponent ichatmutablecomponent = Component.literal("Internal server error");
-        //
-        //         conn.send(new ClientboundDisconnectPacket(ichatmutablecomponent), PacketSendListener.thenRun(() -> {
-        //             conn.disconnect(ichatmutablecomponent);
-        //         }));
-        //         conn.setReadOnly();
-        //         continue;
-        //     }
-        // }
+        final List<Connection> connections = new ArrayList<>(this.connections);
+        Collections.shuffle(connections); // shuffle to prevent people from "gaming" the server by re-logging
+        for (final Connection conn : connections) {
+            if (!conn.becomeActive()) {
+                continue;
+            }
+
+            if (isNotOwnedByGlobalRegion(conn)) {
+                // we actually require that the owning regions remove the connection for us, as it is possible
+                // that ownership is transferred back to us
+                continue;
+            }
+
+            if (!conn.isConnected()) {
+                this.removeConnection(conn);
+                conn.handleDisconnection();
+                continue;
+            }
+
+            try {
+                conn.tick();
+            } catch (final Exception exception) {
+                if (conn.isMemoryConnection()) {
+                    throw new ReportedException(CrashReport.forThrowable(exception, "Ticking memory connection"));
+                }
+
+                LOGGER.warn("Failed to handle packet for {}", conn.getLoggableAddress(MinecraftServer.getServer().logIPs()), exception);
+                MutableComponent ichatmutablecomponent = Component.literal("Internal server error");
+
+                conn.send(new ClientboundDisconnectPacket(ichatmutablecomponent), PacketSendListener.thenRun(() -> {
+                    conn.disconnect(ichatmutablecomponent);
+                }));
+                conn.setReadOnly();
+                continue;
+            }
+        }
     }
 
     public static boolean isNotOwnedByGlobalRegion(final Connection conn) {
-        throw new UnsupportedOperationException("Not implemented"); // FIXME: Lumina
-        // final PacketListener packetListener = conn.getPacketListener();
-        //
-        // if (packetListener instanceof ServerGamePacketListenerImpl gamePacketListener) {
-        //     return !gamePacketListener.waitingForSwitchToConfig;
-        // }
-        //
-        // if (conn.getPacketListener() instanceof net.minecraft.server.network.ServerConfigurationPacketListenerImpl configurationPacketListener) {
-        //     return configurationPacketListener.switchToMain != null;
-        // }
-        //
-        // return false;
+        final PacketListener packetListener = conn.getPacketListener();
+
+        if (packetListener instanceof ServerGamePacketListenerImpl gamePacketListener) {
+            return !gamePacketListener.waitingForSwitchToConfig;
+        }
+
+        if (conn.getPacketListener() instanceof net.minecraft.server.network.ServerConfigurationPacketListenerImpl configurationPacketListener) {
+            return configurationPacketListener.switchToMain != null;
+        }
+
+        return false;
     }
 
     public static final record WorldLevelData(ServerLevel world, long nonRedstoneGameTime) {}

@@ -1,0 +1,33 @@
+--- a/net/minecraft/network/Connection.java
++++ b/net/minecraft/network/Connection.java
+@@ -136,6 +_,14 @@
+         return this.channel.id();
+     }
+ 
++    // Folia start - region threading
++    private volatile boolean becomeActive;
++
++    public boolean becomeActive() {
++        return this.becomeActive;
++    }
++    // Folia end - region threading
++
+     @Override
+     public void channelActive(final ChannelHandlerContext ctx) throws Exception {
+         super.channelActive(ctx);
+@@ -145,6 +_,7 @@
+         if (this.delayedDisconnect != null) {
+             this.disconnect(this.delayedDisconnect);
+         }
++        this.becomeActive = true; // Folia - region threading
+     }
+ 
+     @Override
+@@ -644,6 +_,7 @@
+             this.channel.close().awaitUninterruptibly();
+             this.disconnectionDetails = details;
+         }
++        this.becomeActive = true; // Folia - region threading
+     }
+ 
+     public void disconnectNonBlocking(final DisconnectionDetails details) {

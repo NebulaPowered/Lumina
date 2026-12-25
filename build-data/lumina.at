@@ -4,6 +4,7 @@ public net.minecraft.server.MinecraftServer STATUS_EXPIRE_TIME_NANOS
 public net.minecraft.server.MinecraftServer stopServer()V
 public net.minecraft.server.MinecraftServer tickServer(Ljava/util/function/BooleanSupplier;)V
 public net.minecraft.server.level.ServerLevel saveLevelData(Z)V
+public net.minecraft.server.network.ServerGamePacketListenerImpl waitingForSwitchToConfig
 public net.minecraft.world.attribute.EnvironmentAttributeSystem$ValueSampler
 public net.minecraft.world.entity.ai.village.VillageSiege$State
 public net.minecraft.world.level.ServerExplosion$CacheKey
