@@ -228,7 +228,8 @@ public final class RegionizedServer {
         // scheduler
         ((FoliaGlobalRegionScheduler) Bukkit.getGlobalRegionScheduler()).tick();
 
-        // Lumina - Folia ticks the clocks here, each Lumina world ticks its own (see MinecraftServer#tickChildren)
+        // clock tick
+        this.tickClocks();
 
         // commands
         ((DedicatedServer) MinecraftServer.getServer()).handleConsoleInputs();
@@ -266,6 +267,18 @@ public final class RegionizedServer {
             this.lastServerStatus = currtime;
             mcServer.rebuildServerStatus();
         }
+    }
+
+    private void tickClocks() {
+        // Paper start - per-world time
+        if (io.papermc.paper.configuration.GlobalConfiguration.get().time.affectsAllWorlds) {
+            MinecraftServer.getServer().clockManager().tick();
+        } else {
+            for (ServerLevel level : this.worlds) {
+                level.clockManager().tick();
+            }
+        }
+        // Paper end - per-world time
     }
 
     private void autoSaveMaps() {
