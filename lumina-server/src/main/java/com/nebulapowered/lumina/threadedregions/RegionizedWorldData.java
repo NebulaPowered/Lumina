@@ -4,7 +4,6 @@ import ca.spottedleaf.moonrise.common.list.IteratorSafeOrderedReferenceSet;
 import ca.spottedleaf.moonrise.common.list.ReferenceList;
 import ca.spottedleaf.moonrise.common.misc.NearbyPlayers;
 import ca.spottedleaf.moonrise.common.util.TickThread;
-import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.ChunkHolderManager;
 import com.mojang.logging.LogUtils;
 import it.unimi.dsi.fastutil.objects.ObjectLinkedOpenHashSet;
 import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
@@ -231,16 +230,9 @@ public final class RegionizedWorldData {
     }
 
     private static void cleanUpConnection(final Connection conn) {
-        throw new UnsupportedOperationException("Not implemented"); // FIXME: Lumina
-        // // note: ALL connections HERE have a player
-        // final ServerPlayer player = conn.getPlayer();
-        // // now that the connection is removed, we can allow this region to die
-        // player.level().moonrise$getChunkTaskScheduler().chunkHolderManager.removeTicketAtLevel(
-        //     ServerGamePacketListenerImpl.DISCONNECT_TICKET, player.connection.disconnectPos,
-        //     ChunkHolderManager.MAX_TICKET_LEVEL,
-        //     player.connection.disconnectTicketId
-        // );
-        // player.connection.resumeFlushing();
+        // note: ALL connections HERE have a player
+        final ServerPlayer player = conn.getPlayer();
+        player.connection.resumeFlushing();
     }
 
     public boolean hasConnection(final Connection conn) {

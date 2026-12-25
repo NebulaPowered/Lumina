@@ -2,10 +2,13 @@ package com.nebulapowered.lumina.threadedregions;
 
 import ca.spottedleaf.common.util.TimeUtil;
 import ca.spottedleaf.concurrentutil.numa.OSNuma;
+import ca.spottedleaf.moonrise.common.util.TickThread;
 import com.mojang.logging.LogUtils;
 import com.nebulapowered.lumina.configuration.LuminaGlobalConfiguration;
+import net.minecraft.network.PacketProcessor;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import org.slf4j.Logger;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -121,9 +124,39 @@ public final class TickWorlds {
         }
 
         public boolean drainOnePacket() {
-            // FIXME: Lumina - Folia drains the per-player packet processors of the region's players here
-            //  (TickRegions.TickRegionData#drainOnePacket), those are not ported yet
-            return false;
+            if (!this.hasPackets.get()) {
+                return false;
+            }
+
+            final RegionizedWorldData worldData = this.world.getCurrentWorldData();
+            boolean hasPacketsNew = false;
+
+            for (final ServerPlayer player : worldData.getLocalPlayers()) {
+                final PacketProcessor packetProcessor = player.getBukkitEntity().packetProcessor;
+                if (!packetProcessor.hasPackets()) {
+                    continue;
+                }
+                if (!TickThread.isTickThreadFor(player)) {
+                    continue;
+                }
+                if (packetProcessor.executeSinglePacket()) {
+                    hasPacketsNew |= packetProcessor.hasPackets();
+                }
+            }
+
+            if (!hasPacketsNew) {
+                this.hasPackets.set(false);
+
+                // handle race condition: packet added during packet processing
+                for (final ServerPlayer player : worldData.getLocalPlayers()) {
+                    if (player.getBukkitEntity().packetProcessor.hasPackets()) {
+                        this.hasPackets.set(true);
+                        break;
+                    }
+                }
+            }
+
+            return true;
         }
 
         public RegionStats getRegionStats() {

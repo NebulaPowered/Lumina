@@ -1,0 +1,19 @@
+--- a/net/minecraft/server/network/ServerConnectionListener.java
++++ b/net/minecraft/server/network/ServerConnectionListener.java
+@@ -131,12 +_,15 @@
+                                         });
+                                     }
+                                     // Paper end - Add support for proxy protocol
+-                                    ServerConnectionListener.this.pendingConnections.add(connection);
++                                    //ServerConnectionListener.this.pendingConnections.add(connection); // Folia - connection fixes - move down
+                                     connection.configurePacketHandler(pipeline);
+                                     connection.setListenerForServerboundHandshake(
+                                         new ServerHandshakePacketListenerImpl(ServerConnectionListener.this.server, connection)
+                                     );
+                                     io.papermc.paper.network.ChannelInitializeListenerHolder.callListeners(channel); // Paper - Add Channel initialization listeners
++                                    // Folia start - regionised threading
++                                    com.nebulapowered.lumina.threadedregions.RegionizedServer.getInstance().addConnection(connection);
++                                    // Folia end - regionised threading
+                                 }
+                             }
+                         )

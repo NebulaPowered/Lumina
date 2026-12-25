@@ -9,3 +9,12 @@
      private boolean waitingForRespawn;
      private int clientLoadedTimeoutTimer;
      private int lastSupportedBlocksSend;
+@@ -2352,6 +_,8 @@
+         // Paper start - Fix kick event leave message not being sent
+         this.removePlayerFromWorld(null);
+     }
++
++    public boolean hackSwitchingConfig; // Folia - rewrite login process
+ 
+     private void removePlayerFromWorld(final @Nullable DisconnectionDetails details) {
+         // Paper end - Fix kick event leave message not being sent
