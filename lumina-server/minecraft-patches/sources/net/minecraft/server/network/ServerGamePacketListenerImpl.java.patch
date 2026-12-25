@@ -9,12 +9,39 @@
      private boolean waitingForRespawn;
      private int clientLoadedTimeoutTimer;
      private int lastSupportedBlocksSend;
-@@ -2352,6 +_,8 @@
-         // Paper start - Fix kick event leave message not being sent
+@@ -2353,6 +_,8 @@
          this.removePlayerFromWorld(null);
      }
-+
-+    public boolean hackSwitchingConfig; // Folia - rewrite login process
  
++    public boolean hackSwitchingConfig; // Folia - rewrite login process
++
      private void removePlayerFromWorld(final @Nullable DisconnectionDetails details) {
          // Paper end - Fix kick event leave message not being sent
+         this.chatMessageChain.close();
+@@ -2902,8 +_,25 @@
+     // Spigot end
+ 
+     public void switchToConfig() {
+-        this.waitingForSwitchToConfig = true;
++        // Folia start - rewrite login process
++        ca.spottedleaf.moonrise.common.util.TickThread.ensureTickThread(this.player, "Cannot switch config off-main");
++        if (com.nebulapowered.lumina.threadedregions.RegionizedServer.isGlobalTickThread()) {
++            throw new IllegalStateException("Cannot switch config while on global tick thread");
++        }
++        // Folia end - rewrite login process
++        // Folia start - rewrite login process - fix bad ordering of this field write - move after removed from world
++        // the field write ordering is bad as it allows the client to send the response packet before the player is
++        // removed from the world
++        // Folia end - rewrite login process - fix bad ordering of this field write - move after removed from world
++        try { // Folia - rewrite login process - move connection ownership to global region
++            this.hackSwitchingConfig = true; // Folia - rewrite login process - avoid adding logout ticket here
+         this.removePlayerFromWorld();
++        } finally { // Folia start - rewrite login process - move connection ownership to global region
++            com.nebulapowered.lumina.threadedregions.RegionizedWorldData worldData = this.player.level().getCurrentWorldData();
++            worldData.removeConnection(this.player);
++            // once waitingForSwitchToConfig is set, the global tick thread will own the connection
++        } // Folia end - rewrite login process - move connection ownership to global region
++        this.waitingForSwitchToConfig = true; // Folia - rewrite login process - fix bad ordering of this field write - moved down
+         this.send(ClientboundStartConfigurationPacket.INSTANCE);
+         this.connection.setupOutboundProtocol(ConfigurationProtocols.CLIENTBOUND);
+     }

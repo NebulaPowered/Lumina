@@ -1,0 +1,21 @@
+--- a/net/minecraft/server/level/ServerChunkCache.java
++++ b/net/minecraft/server/level/ServerChunkCache.java
+@@ -844,12 +_,17 @@
+ 
+         @Override
+         protected boolean pollTask() {
++            // Folia start - region threading
++            if (ServerChunkCache.this.level != com.nebulapowered.lumina.threadedregions.TickRegionScheduler.getCurrentRegionizedWorldData().world) {
++                throw new IllegalStateException("Polling tasks from non-owned region");
++            }
++            // Folia end - region threading
+             if (ServerChunkCache.this.runDistanceManagerUpdates()) {
+                 return true;
+             }
+ 
+             // Paper - rewrite chunk system
+-            return super.pollTask() | ((ca.spottedleaf.moonrise.patches.chunk_system.level.ChunkSystemServerLevel)ServerChunkCache.this.level).moonrise$getChunkTaskScheduler().executeMainThreadTask(); // Paper - rewrite chunk system
++            return ServerChunkCache.this.level.taskQueueRegionData.executeChunkTask(); // Folia - region threading // Lumina - the world owns its task queue
+         }
+     }
+ }

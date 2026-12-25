@@ -1,0 +1,12 @@
+--- a/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/EntityLookup.java
++++ b/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/EntityLookup.java
+@@ -994,6 +_,9 @@
+             EntityLookup.this.removeEntityCallback(entity);
+ 
+             this.entity.setLevelCallback(NoOpCallback.INSTANCE);
++
++            // only AFTER full removal callbacks, so that thread checking will work. // Folia - region threading
++            EntityLookup.this.world.getCurrentWorldData().removeEntity(entity); // Folia - region threading
+         }
+     }
+ 

@@ -1,0 +1,154 @@
+--- a/net/minecraft/server/level/ServerPlayer.java
++++ b/net/minecraft/server/level/ServerPlayer.java
+@@ -216,7 +_,7 @@
+ 
+ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patches.chunk_system.player.ChunkSystemServerPlayer { // Paper - rewrite chunk system
+     private static final Logger LOGGER = LogUtils.getLogger();
+-    public long lastSave = MinecraftServer.currentTick; // Paper - Incremental chunk and player saving
++    public long lastSave = System.nanoTime(); // Paper // Folia - threaded regions - changed to nanoTime
+     private static final int NEUTRAL_MOB_DEATH_NOTIFICATION_RADII_XZ = 32;
+     private static final int NEUTRAL_MOB_DEATH_NOTIFICATION_RADII_Y = 10;
+     private static final int FLY_STAT_RECORDING_SPEED = 25;
+@@ -551,6 +_,142 @@
+             || state.is(Blocks.END_GATEWAY)
+             || state.is(Blocks.NETHER_PORTAL) && this.level().getGameRules().get(GameRules.PLAYERS_NETHER_PORTAL_DEFAULT_DELAY) == 0;
+     }
++
++    // Folia start - region threading
++    private static final int SPAWN_RADIUS_SELECTION_SEARCH = 5;
++
++    private static BlockPos getRandomSpawn(ServerLevel world, net.minecraft.util.RandomSource random) {
++        BlockPos spawn = world.getLevelData().getRespawnData().pos();
++        double radius = Math.max(0.0, world.getGameRules().get(GameRules.RESPAWN_RADIUS).doubleValue());
++        if (radius <= 0.0) {
++            return spawn;
++        }
++
++        double spawnX = (double)spawn.getX() + 0.5;
++        double spawnZ = (double)spawn.getZ() + 0.5;
++
++        net.minecraft.world.level.border.WorldBorder worldBorder = world.getWorldBorder();
++
++        double selectMinX = Math.max(worldBorder.getMinX() + 1.0, spawnX - radius);
++        double selectMinZ = Math.max(worldBorder.getMinZ() + 1.0, spawnZ - radius);
++        double selectMaxX = Math.min(worldBorder.getMaxX() - 1.0, spawnX + radius);
++        double selectMaxZ = Math.min(worldBorder.getMaxZ() - 1.0, spawnZ + radius);
++
++        double amountX = selectMaxX - selectMinX;
++        double amountZ = selectMaxZ - selectMinZ;
++
++        int selectX = amountX < 1.0 ? Mth.floor(worldBorder.getCenterX()) : (int)Mth.floor((amountX + 1.0) * random.nextDouble() + selectMinX);
++        int selectZ = amountZ < 1.0 ? Mth.floor(worldBorder.getCenterZ()) : (int)Mth.floor((amountZ + 1.0) * random.nextDouble() + selectMinZ);
++
++        return new BlockPos(selectX, 0, selectZ);
++    }
++
++    private static void completeSpawn(ServerLevel world, BlockPos selected,
++                                      ca.spottedleaf.concurrentutil.completable.CallbackCompletable<org.bukkit.Location> toComplete) {
++        toComplete.complete(io.papermc.paper.util.MCUtil.toLocation(world, Vec3.atBottomCenterOf(selected), world.getLevelData().getRespawnData().yaw(), world.getLevelData().getRespawnData().pitch()));
++    }
++
++    private static BlockPos findSpawnAround(ServerLevel world, BlockPos selected) {
++        // try hard to find, so that we don't attempt another chunk load
++        for (int dz = -SPAWN_RADIUS_SELECTION_SEARCH; dz <= SPAWN_RADIUS_SELECTION_SEARCH; ++dz) {
++            for (int dx = -SPAWN_RADIUS_SELECTION_SEARCH; dx <= SPAWN_RADIUS_SELECTION_SEARCH; ++dx) {
++                BlockPos inChunk = PlayerSpawnFinder.getLevelRespawnPos(world, selected.getX() + dx, selected.getZ() + dz);
++                if (inChunk == null) {
++                    continue;
++                }
++
++                AABB checkVolume = PlayerSpawnFinder.PLAYER_DIMENSIONS.makeBoundingBox((double)inChunk.getX() + 0.5, (double)inChunk.getY(), (double)inChunk.getZ() + 0.5);
++
++                if (!world.noCollision(null, checkVolume, true)) {
++                    continue;
++                }
++
++                return inChunk;
++            }
++        }
++
++        return null;
++    }
++
++    // rets false when another attempt is required
++    private static boolean trySpawnOrSchedule(ServerLevel world, net.minecraft.util.RandomSource random, int[] attemptCount, int maxAttempts,
++                                              ca.spottedleaf.concurrentutil.completable.CallbackCompletable<org.bukkit.Location> toComplete) {
++        ++attemptCount[0];
++
++        BlockPos rough = getRandomSpawn(world, random);
++
++        // add 2 to ensure that the chunks are loaded for collision checks
++        int minX = (rough.getX() - (SPAWN_RADIUS_SELECTION_SEARCH + 2)) >> 4;
++        int minZ = (rough.getZ() - (SPAWN_RADIUS_SELECTION_SEARCH + 2)) >> 4;
++        int maxX = (rough.getX() + (SPAWN_RADIUS_SELECTION_SEARCH + 2)) >> 4;
++        int maxZ = (rough.getZ() + (SPAWN_RADIUS_SELECTION_SEARCH + 2)) >> 4;
++
++        // we could short circuit this check, but it would possibly recurse. Then, it could end up causing a stack overflow
++        if (!ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(world, minX, minZ, maxX, maxZ) || !world.moonrise$areChunksLoaded(minX, minZ, maxX, maxZ)) {
++            world.moonrise$loadChunksAsync(minX, maxX, minZ, maxZ, ca.spottedleaf.concurrentutil.util.Priority.HIGHER,
++                    (unused) -> {
++                        BlockPos selected = findSpawnAround(world, rough);
++                        if (selected == null) {
++                            // run more spawn attempts
++                            selectSpawn(world, random, attemptCount, maxAttempts, toComplete);
++                            return;
++                        }
++
++                        completeSpawn(world, selected, toComplete);
++                        return;
++                    }
++            );
++            return true;
++        }
++
++        BlockPos selected = findSpawnAround(world, rough);
++        if (selected == null) {
++            return false;
++        }
++
++        completeSpawn(world, selected, toComplete);
++        return true;
++    }
++
++    private static void selectSpawn(ServerLevel world, net.minecraft.util.RandomSource random, int[] attemptCount, int maxAttempts,
++                                    ca.spottedleaf.concurrentutil.completable.CallbackCompletable<org.bukkit.Location> toComplete) {
++        do {
++            if (attemptCount[0] >= maxAttempts) {
++                BlockPos sharedSpawn = world.getLevelData().getRespawnData().pos();
++
++                LOGGER.warn("Found no spawn in radius, ignoring radius");
++
++                selectSpawnWithoutRadius(world, sharedSpawn, toComplete);
++                return;
++            }
++        } while (!trySpawnOrSchedule(world, random, attemptCount, maxAttempts, toComplete));
++    }
++
++    private static void selectSpawnWithoutRadius(ServerLevel world, BlockPos spawn, ca.spottedleaf.concurrentutil.completable.CallbackCompletable<org.bukkit.Location> toComplete) {
++        world.loadChunksForMoveAsync(PlayerSpawnFinder.PLAYER_DIMENSIONS.makeBoundingBox(spawn.getX() + 0.5, spawn.getY(), spawn.getZ() + 0.5),
++                ca.spottedleaf.concurrentutil.util.Priority.HIGHER,
++                (c) -> {
++                    BlockPos ret = spawn;
++                    while (!world.noCollision(null, PlayerSpawnFinder.PLAYER_DIMENSIONS.makeBoundingBox(ret.getX() + 0.5, ret.getY(), ret.getZ() + 0.5), true) && ret.getY() < (double)world.getMaxY()) {
++                        ret = ret.above();
++                    }
++                    while (world.noCollision(null, PlayerSpawnFinder.PLAYER_DIMENSIONS.makeBoundingBox(ret.getX() + 0.5, ret.getY() - 1, ret.getZ() + 0.5), true) && ret.getY() > (double)(world.getMinY() + 1)) {
++                        ret = ret.below();
++                    }
++                    toComplete.complete(io.papermc.paper.util.MCUtil.toLocation(world, Vec3.atBottomCenterOf(ret), world.getLevelData().getRespawnData().yaw(), world.getLevelData().getRespawnData().pitch()));
++                }
++        );
++    }
++
++    public static void fudgeSpawnLocation(ServerLevel world, ca.spottedleaf.concurrentutil.completable.CallbackCompletable<org.bukkit.Location> toComplete) { // Folia - region threading
++        if (world.dimensionType().hasSkyLight() && world.serverLevelData.getGameType() != GameType.ADVENTURE) { // CraftBukkit
++            selectSpawn(world, world.getRandom(), new int[1], 500, toComplete);
++        } else {
++            selectSpawnWithoutRadius(world, world.getLevelData().getRespawnData().pos(), toComplete);
++        }
++
++    }
++    // Folia end - region threading
+ 
+     @Override
+     public BlockPos adjustSpawnLocation(final ServerLevel level, final BlockPos spawnSuggestion) {

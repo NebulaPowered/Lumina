@@ -2,7 +2,7 @@
 +++ b/net/minecraft/server/level/PlayerSpawnFinder.java
 @@ -164,7 +_,7 @@
  
-     protected static @Nullable BlockPos getLevelRespawnPos(final ServerLevel level, final int x, final int z) {
+     public static @Nullable BlockPos getLevelRespawnPos(final ServerLevel level, final int x, final int z) {
          boolean caveWorld = level.dimensionType().hasCeiling();
 -        LevelChunk chunk = level.getChunk(SectionPos.blockToSectionCoord(x), SectionPos.blockToSectionCoord(z));
 +        net.minecraft.world.level.chunk.ChunkAccess chunk = level.moonrise$getChunkTaskScheduler().syncLoadNonFull(SectionPos.blockToSectionCoord(x), SectionPos.blockToSectionCoord(z), net.minecraft.world.level.chunk.status.ChunkStatus.SPAWN); // Folia - region threading

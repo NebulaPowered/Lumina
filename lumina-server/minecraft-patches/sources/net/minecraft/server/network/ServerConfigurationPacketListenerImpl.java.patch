@@ -8,3 +8,37 @@
  
      public ServerConfigurationPacketListenerImpl(final MinecraftServer server, final Connection connection, final CommonListenerCookie cookie) {
          super(server, connection, cookie);
+@@ -207,13 +_,31 @@
+                 return;
+             }
+ 
+-            Component loginError = org.bukkit.craftbukkit.event.CraftEventFactory.handleLoginResult(playerList.canPlayerLogin(this.connection.getRemoteAddress(), new NameAndId(this.gameProfile)), this.paperConnection, this.connection, this.gameProfile, this.server, false); // Paper - Login event logic
++            Component loginError = org.bukkit.craftbukkit.event.CraftEventFactory.handleLoginResult(playerList.canPlayerLogin(this.connection.getRemoteAddress(), new NameAndId(this.gameProfile), this.connection), this.paperConnection, this.connection, this.gameProfile, this.server, false); // Paper - Login event logic
+             if (loginError != null) {
+                 this.disconnect(loginError);
+                 return;
+             }
+ 
+-            Objects.requireNonNull(this.prepareSpawnTask).spawnPlayer(this.connection, this.createCookie(this.clientInformation));
++            // Folia start - region threading
++            final Connection connection = this.connection;
++            final CommonListenerCookie commonListenerCookie = this.createCookie(this.clientInformation);
++            final net.minecraft.server.level.ServerPlayer serverPlayer = this.prepareSpawnTask.createPlayer(connection, commonListenerCookie);
++
++            this.switchToMain = serverPlayer;
++            // now the connection responsibility is transferred to the region
++            final net.minecraft.server.level.ServerLevel world = this.prepareSpawnTask.getSpawnWorld();
++            final net.minecraft.world.level.ChunkPos chunkPos = net.minecraft.world.level.ChunkPos.containing(net.minecraft.core.BlockPos.containing(this.prepareSpawnTask.getSpawnPosition()));
++            // Lumina - Folia brings the chunk to entity ticking and adds a PLAYER_SPAWN ticket before queueing, so that
++            //  the region owning the chunk exists. A world always exists, so the task is queued directly on it
++            com.nebulapowered.lumina.threadedregions.RegionizedServer.getInstance().taskQueue.queueTickTaskQueue(
++                    world, chunkPos.x(), chunkPos.z(), () -> {
++                        net.minecraft.server.network.ServerConfigurationPacketListenerImpl.this.prepareSpawnTask.spawnPlayer(
++                                this.connection, commonListenerCookie, serverPlayer
++                        );
++                    }
++            );
++            // Folia end - region threading - rewrite login process
+         } catch (Exception e) {
+             LOGGER.error("Couldn't place player in world", e);
+             this.disconnect(DISCONNECT_REASON_INVALID_DATA);
