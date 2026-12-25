@@ -26,6 +26,37 @@
                  level.registryAccess()
                      .lookup(Registries.FEATURE)
                      .flatMap(registry -> registry.get(MiscOverworldFeatures.BONUS_CHEST))
+@@ -890,19 +_,19 @@
+         ChunkLoadCounter chunkLoadCounter = new ChunkLoadCounter();
+ 
+         if (true) { // CraftBukkit
+-            chunkLoadCounter.track(level, () -> {
++            //chunkLoadCounter.track(level, () -> { // Folia - region threading
+                 TicketStorage savedTickets = level.getDataStorage().get(TicketStorage.TYPE);
+                 if (savedTickets != null) {
+                     savedTickets.activateAllDeactivatedTickets();
+                 }
+-            });
++            //}); // Folia - region threading
+         }
+ 
+         level.levelLoadListener.start(LevelLoadListener.Stage.LOAD_INITIAL_CHUNKS, chunkLoadCounter.totalChunks()); // Paper - per world load listener
+ 
+         do {
+             level.levelLoadListener.update(LevelLoadListener.Stage.LOAD_INITIAL_CHUNKS, chunkLoadCounter.readyChunks(), chunkLoadCounter.totalChunks()); // Paper - per world load listener
+-            this.executeModerately(); // CraftBukkit
++            //this.executeModerately(); // CraftBukkit // Folia - region threading
+         } while (chunkLoadCounter.pendingChunks() > 0);
+ 
+         level.levelLoadListener.finish(LevelLoadListener.Stage.LOAD_INITIAL_CHUNKS); // Paper - per world load listener
+@@ -910,6 +_,7 @@
+         this.updateEffectiveRespawnData();
+         this.forceTicks = false; // CraftBukkit
+         //level.entityManager.tick(); // SPIGOT-6526: Load pending entities so they are available to the API // Paper - rewrite chunk system
++        com.nebulapowered.lumina.threadedregions.RegionizedServer.getInstance().addWorld(level); // Folia - region threading
+         new org.bukkit.event.world.WorldLoadEvent(level.getWorld()).callEvent(); // Paper - call WorldLoadEvent
+     }
+ 
 @@ -1058,6 +_,11 @@
          this.saveAllChunks(false, true, false, true); // Paper - rewrite chunk system
  
@@ -73,7 +104,15 @@
              if (this.playerList.getPlayerCount() == 0 && !this.tickRateManager.isSprinting() && this.pluginsBlockingSleep.isEmpty()) { // Paper - API to allow/disallow tick sleeping
                  this.emptyTicks++;
              } else {
-@@ -1605,33 +_,49 @@
+@@ -1598,40 +_,56 @@
+                     level.getChunkSource().tick(() -> true, false);
+                 }
+                 // Paper end - avoid issues with certain tasks not processing during sleep
+-                this.server.spark.executeMainThreadTasks(); // Paper - spark
++                //this.server.spark.executeMainThreadTasks(); // Paper - spark // Folia - region threading
+                 this.tickConnection();
+                 this.server.spark.tickEnd(((double)(System.nanoTime() - this.currentTickStart) / 1000000D)); // Paper - spark
+                 return;
              }
          }
  
