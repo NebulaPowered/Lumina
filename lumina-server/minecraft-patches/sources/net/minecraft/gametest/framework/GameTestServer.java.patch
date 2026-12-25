@@ -7,9 +7,9 @@
 -    protected void tickServer(final BooleanSupplier haveTime) {
 -        super.tickServer(haveTime);
 +    // Lumina start - World Threading
-+    public void tickServer(final long startTime, final long scheduledEnd, final long targetBuffer, final ServerLevel world) {
++    public void tickServer(final long startTime, final long scheduledEnd, final long targetBuffer, final com.nebulapowered.lumina.threadedregions.TickWorlds.TickWorldData region) {
 +        if (true) throw new UnsupportedOperationException();
-+        super.tickServer(startTime, scheduledEnd, targetBuffer, world);
++        super.tickServer(startTime, scheduledEnd, targetBuffer, region);
 +        // Lumina end - World Threading
          ServerLevel level = this.overworld();
          if (!this.haveTestsStarted()) {

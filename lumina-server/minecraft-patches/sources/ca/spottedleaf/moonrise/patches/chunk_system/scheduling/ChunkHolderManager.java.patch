@@ -1,0 +1,14 @@
+--- a/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkHolderManager.java
++++ b/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkHolderManager.java
+@@ -194,6 +_,11 @@
+     }
+ 
+     public void close(final boolean save, final boolean halt) {
++        // Folia start - region threading
++        this.close(save, halt, true, true, true);
++    }
++    public void close(final boolean save, final boolean halt, final boolean first, final boolean last, final boolean checkRegions) {
++        // Folia end - region threading
+         TickThread.ensureTickThread("Closing world off-main");
+         if (halt) {
+             LOGGER.info("Waiting 60s for chunk system to halt for world '" + WorldUtil.getWorldName(this.world) + "'");

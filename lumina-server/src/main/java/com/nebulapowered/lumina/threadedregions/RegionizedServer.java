@@ -96,7 +96,7 @@ public final class RegionizedServer {
     // Lumina - Folia has "global chunk tasks" here: chunk tasks for a position that has no region to run them, which
     //  only the global tick thread can drain. A world always has its handle scheduled, so they do not exist
 
-    public <T extends PacketListener> void schedulePacket(final T packetListener, final Packet<T> packet) {
+    public <T extends PacketListener & PacketProcessor.Handler> void schedulePacket(final T packetListener, final Packet<? super T> packet) {
         if (this.packetProcessor.scheduleIfPossible(packetListener, packet)) {
             this.notifyTasks();
         }

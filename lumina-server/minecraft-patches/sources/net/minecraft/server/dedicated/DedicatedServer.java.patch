@@ -4,7 +4,7 @@
          this.paperConfigurations.initializeGlobalConfiguration(this);
          this.paperConfigurations.initializeWorldDefaultsConfiguration(this.registryAccess());
          // Paper end - initialize global and world-defaults configuration
-+        com.nebulapowered.lumina.configuration.LuminaConfigurations.setup(((java.io.File) this.options.valueOf("paper-settings-directory")).toPath()).initializeGlobalConfiguration(); // Lumina - Configuration
++        com.nebulapowered.lumina.configuration.LuminaConfigurations.setup(((java.io.File) this.options.valueOf("paper-settings-directory")).toPath()).initializeGlobalConfiguration(this); // Lumina - Configuration
          // Spigot start
          this.setPlayerList(new DedicatedPlayerList(this, this.registries(), this.playerDataStorage));
          // Spigot end
@@ -15,8 +15,8 @@
 -    protected void tickServer(final BooleanSupplier haveTime) {
 -        super.tickServer(haveTime);
 +    // Lumina start - World Threading
-+    public void tickServer(final long startTime, final long scheduledEnd, final long targetBuffer, final ServerLevel world) {
-+        super.tickServer(startTime, scheduledEnd, targetBuffer, world);
++    public void tickServer(final long startTime, final long scheduledEnd, final long targetBuffer, final com.nebulapowered.lumina.threadedregions.TickWorlds.TickWorldData region) {
++        super.tickServer(startTime, scheduledEnd, targetBuffer, region);
 +        // Lumina end - World Threading
          if (this.jsonRpcServer != null) {
              this.jsonRpcServer.tick();

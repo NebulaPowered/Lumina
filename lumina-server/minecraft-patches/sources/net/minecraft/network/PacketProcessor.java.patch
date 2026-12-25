@@ -1,0 +1,36 @@
+--- a/net/minecraft/network/PacketProcessor.java
++++ b/net/minecraft/network/PacketProcessor.java
+@@ -19,6 +_,12 @@
+         this.runningThread = runningThread;
+     }
+ 
++    // Folia start - region threading
++    public boolean hasPackets() {
++        return !this.packetsToBeHandled.isEmpty();
++    }
++    // Folia end - region threading
++
+     // Paper start - improve tick loop
+     public final boolean executeSinglePacket() {
+         if (this.closed) {
+@@ -39,7 +_,7 @@
+         return Thread.currentThread() == this.runningThread;
+     }
+ 
+-    public <T extends PacketListener & PacketProcessor.Handler> void scheduleIfPossible(final T listener, final Packet<? super T> packet) {
++    public <T extends PacketListener & PacketProcessor.Handler> boolean scheduleIfPossible(final T listener, final Packet<? super T> packet) { // Folia - region threading - return whether to notify
+         if (this.closed) {
+             throw new io.papermc.paper.util.ServerStopRejectedExecutionException("Server already shutting down"); // Paper - do not prematurely disconnect players on stop
+         }
+@@ -52,9 +_,10 @@
+             // only unpark if we are the first packet OR are at the head of the queue
+             // we unpark if we are at the head in case the main thread emptied the queue
+             // immediately before we added but after checking isEmpty
+-            java.util.concurrent.locks.LockSupport.unpark(this.runningThread);
++            return true; // Folia - region threading - return whether to notify
+         }
+         // Paper end - improve tick loop
++        return false; // Folia - region threading - return whether to notify
+     }
+ 
+     public void processQueuedPackets() {

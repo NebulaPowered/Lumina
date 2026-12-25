@@ -1,0 +1,16 @@
+--- a/net/minecraft/world/ticks/LevelTicks.java
++++ b/net/minecraft/world/ticks/LevelTicks.java
+@@ -44,7 +_,12 @@
+         }
+     };
+ 
+-    public LevelTicks(final LongPredicate tickCheck) {
++    // Folia start - region threading
++    public final net.minecraft.server.level.ServerLevel world;
++    public final boolean isBlock;
++    // Folia end - region threading
++
++    public LevelTicks(final LongPredicate tickCheck, final net.minecraft.server.level.ServerLevel world, final boolean isBlock) { this.world = world; this.isBlock = isBlock; // Folia - add world and isBlock
+         this.tickCheck = tickCheck;
+     }
+ 

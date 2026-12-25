@@ -1,5 +1,17 @@
 --- a/net/minecraft/server/MinecraftServer.java
 +++ b/net/minecraft/server/MinecraftServer.java
+@@ -1058,6 +_,11 @@
+         this.saveAllChunks(false, true, false, true); // Paper - rewrite chunk system
+ 
+         this.isSaving = false;
++        // Folia start - region threading
++        this.stopPart2();
++    }
++    public void stopPart2() {
++        // Folia end - region threading
+         this.savedDataStorage.close();
+         this.resources.close();
+ 
 @@ -1264,6 +_,18 @@
              this.status = this.buildServerStatus();
  
@@ -24,7 +36,7 @@
      }
  
 -    protected void tickServer(final BooleanSupplier haveTime) {
-+    public void tickServer(final long startTime, final long scheduledEnd, final long targetBuffer, final ServerLevel world) { // Lumina - World Threading
++    public void tickServer(final long startTime, final long scheduledEnd, final long targetBuffer, final com.nebulapowered.lumina.threadedregions.TickWorlds.TickWorldData region) { // Folia - region threading
          org.spigotmc.WatchdogThread.tick(); // Spigot
 -        long nano = Util.getNanos();
 +        long nano = startTime; // Folia - region threading
@@ -130,6 +142,19 @@
          // Paper start - rewrite chunk system
          final Throwable crash = this.chunkSystemCrash;
          if (crash != null) {
+@@ -1720,6 +_,12 @@
+ 
+     public abstract boolean isTickTimeLoggingEnabled();
+ 
++    // Folia start - region threading
++    public void rebuildServerStatus() {
++        this.status = this.buildServerStatus();
++    }
++    // Folia end - region threading
++
+     private ServerStatus buildServerStatus() {
+         ServerStatus.Players players = this.buildPlayerStatus();
+         return new ServerStatus(
 @@ -1754,27 +_,13 @@
  
      public final io.papermc.paper.threadedregions.EntityScheduler.EntitySchedulerTickList entitySchedulerTickList = new io.papermc.paper.threadedregions.EntityScheduler.EntitySchedulerTickList(); // Paper - optimise Folia entity scheduler

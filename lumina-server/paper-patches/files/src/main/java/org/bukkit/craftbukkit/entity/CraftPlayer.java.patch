@@ -1,0 +1,37 @@
+--- a/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java
++++ b/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java
+@@ -251,6 +_,34 @@
+     private BorderChangeListener clientWorldBorderListener = this.createWorldBorderListener();
+     private long lastSaveTime; // Paper - getLastPlayed replacement API
+     private @Nullable CraftScoreboard scoreboardOverride;
++    public final net.minecraft.network.PacketProcessor packetProcessor = new net.minecraft.network.PacketProcessor(null); // Folia
++
++    // Folia start - region threading
++    // used only to notify tasks for packets
++    private volatile com.nebulapowered.lumina.threadedregions.RegionizedWorldData lastRegion;
++
++    public void stopAcceptingPackets() {
++        this.packetProcessor.close();
++    }
++
++    public void updateRegion(final com.nebulapowered.lumina.threadedregions.RegionizedWorldData region) {
++        this.lastRegion = region;
++        if (region != null && this.packetProcessor.hasPackets()) {
++            region.regionData.setHasPackets();
++        }
++    }
++
++    public <T extends net.minecraft.network.PacketListener & net.minecraft.network.PacketProcessor.Handler> void schedulePacket(T listener, net.minecraft.network.protocol.Packet<? super T> packet) {
++        if (!this.packetProcessor.scheduleIfPossible(listener, packet)) {
++            return;
++        }
++
++        final com.nebulapowered.lumina.threadedregions.RegionizedWorldData region = this.lastRegion;
++        if (region != null) {
++            region.regionData.setHasPackets();
++        }
++    }
++    // Folia end - region threading
+ 
+     public CraftPlayer(CraftServer server, ServerPlayer entity) {
+         super(server, entity);

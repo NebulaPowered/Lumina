@@ -1,0 +1,19 @@
+--- a/net/minecraft/world/level/Level.java
++++ b/net/minecraft/world/level/Level.java
+@@ -118,6 +_,8 @@
+         .build();
+     public final List<TickingBlockEntity> blockEntityTickers = new ArrayList<>();
+     protected final CollectingNeighborUpdater neighborUpdater;
++    public final int neighbourUpdateMax; // Folia - region threading
++    public volatile com.nebulapowered.lumina.threadedregions.RegionizedServer.WorldLevelData tickData; // Folia - region threading
+     private final List<TickingBlockEntity> pendingBlockEntityTickers = new ArrayList<>();
+     private boolean tickingBlockEntities;
+     protected final Thread thread;
+@@ -860,6 +_,7 @@
+         this.isClientSide = isClientSide;
+         this.thread = Thread.currentThread();
+         this.neighborUpdater = new CollectingNeighborUpdater(this, maxChainedNeighborUpdates);
++        this.neighbourUpdateMax = maxChainedNeighborUpdates; // Folia - region threading
+         this.registryAccess = registryAccess;
+         this.palettedContainerFactory = PalettedContainerFactory.create(registryAccess);
+         this.damageSources = new DamageSources(registryAccess);

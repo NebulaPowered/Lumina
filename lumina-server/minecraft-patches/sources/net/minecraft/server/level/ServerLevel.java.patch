@@ -1,10 +1,15 @@
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
-@@ -611,6 +_,7 @@
+@@ -611,6 +_,12 @@
      }
      // Paper end - chunk tick iteration
  
-+    public final com.nebulapowered.lumina.threadedregions.RegionizedWorldData lumina$regionizedWorldData = new com.nebulapowered.lumina.threadedregions.RegionizedWorldData(this); // Lumina - World Threading
++    // Folia start - region threading
++    // Lumina - worlds are not divided into regions: one scheduling handle, one task queue and one RegionizedWorldData per world
++    public final com.nebulapowered.lumina.threadedregions.TickWorlds.TickWorldData lumina$tickData = new com.nebulapowered.lumina.threadedregions.TickWorlds.TickWorldData(this);
++    public final com.nebulapowered.lumina.threadedregions.RegionizedTaskQueue.WorldRegionTaskData taskQueueRegionData = new com.nebulapowered.lumina.threadedregions.RegionizedTaskQueue.WorldRegionTaskData(this);
++    public final com.nebulapowered.lumina.threadedregions.RegionizedWorldData lumina$regionizedWorldData = new com.nebulapowered.lumina.threadedregions.RegionizedWorldData(this, this.lumina$tickData); // Lumina - World Threading
++    // Folia end - region threading
      public ServerLevel(
          final MinecraftServer server,
          final Executor executor,
