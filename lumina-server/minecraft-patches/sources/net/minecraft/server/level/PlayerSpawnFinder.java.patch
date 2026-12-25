@@ -1,0 +1,26 @@
+--- a/net/minecraft/server/level/PlayerSpawnFinder.java
++++ b/net/minecraft/server/level/PlayerSpawnFinder.java
+@@ -164,7 +_,7 @@
+ 
+     protected static @Nullable BlockPos getLevelRespawnPos(final ServerLevel level, final int x, final int z) {
+         boolean caveWorld = level.dimensionType().hasCeiling();
+-        LevelChunk chunk = level.getChunk(SectionPos.blockToSectionCoord(x), SectionPos.blockToSectionCoord(z));
++        net.minecraft.world.level.chunk.ChunkAccess chunk = level.moonrise$getChunkTaskScheduler().syncLoadNonFull(SectionPos.blockToSectionCoord(x), SectionPos.blockToSectionCoord(z), net.minecraft.world.level.chunk.status.ChunkStatus.SPAWN); // Folia - region threading
+         int topY = caveWorld ? level.getChunkSource().getGenerator().getSpawnHeight(level) : chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, x & 15, z & 15);
+         if (topY < level.getMinY()) {
+             return null;
+@@ -179,12 +_,12 @@
+ 
+         for (int y = topY + 1; y >= level.getMinY(); y--) {
+             pos.set(x, y, z);
+-            BlockState blockState = level.getBlockState(pos);
++            BlockState blockState = chunk.getBlockState(pos); // Folia - region threading
+             if (!blockState.getFluidState().isEmpty()) {
+                 break;
+             }
+ 
+-            if (Block.isFaceFull(blockState.getCollisionShape(level, pos), Direction.UP)) {
++            if (Block.isFaceFull(blockState.getCollisionShape(chunk, pos), Direction.UP)) { // Folia - region threading
+                 return pos.above().immutable();
+             }
+         }

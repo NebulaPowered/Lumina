@@ -1,5 +1,31 @@
 --- a/net/minecraft/server/MinecraftServer.java
 +++ b/net/minecraft/server/MinecraftServer.java
+@@ -831,8 +_,14 @@
+             levelLoadListener.updateFocus(level.dimension(), spawnChunk);
+             int height = chunkSource.getGenerator().getSpawnHeight(level);
+             if (height < level.getMinY()) {
+-                BlockPos worldPosition = spawnChunk.getWorldPosition();
+-                height = level.getHeight(Heightmap.Types.WORLD_SURFACE, worldPosition.getX() + 8, worldPosition.getZ() + 8);
++                // Folia start - region threading
++                // pre-apply offset to make the rest easier
++                BlockPos worldPosition = spawnChunk.getWorldPosition().offset(8, 0, 8);
++                height = level.moonrise$getChunkTaskScheduler().syncLoadNonFull(
++                        worldPosition.getX() >> 4, worldPosition.getZ() >> 4,
++                        net.minecraft.world.level.chunk.status.ChunkStatus.FULL.getParent()
++                ).getHeight(Heightmap.Types.WORLD_SURFACE, worldPosition.getX(), worldPosition.getZ()) + 1; // add one to match LevelReader#getHeight
++                // Folia end - region threading
+             }
+ 
+             levelData.setSpawn(LevelData.RespawnData.of(level.dimension(), spawnChunk.getWorldPosition().offset(8, height, 8), 0.0F, 0.0F));
+@@ -860,7 +_,7 @@
+                 zChunkOffset += dZChunk;
+             }
+ 
+-            if (spawnBonusChest) {
++            if (false && spawnBonusChest) { // Folia - region threading - too lazy to hack around this one
+                 level.registryAccess()
+                     .lookup(Registries.FEATURE)
+                     .flatMap(registry -> registry.get(MiscOverworldFeatures.BONUS_CHEST))
 @@ -1058,6 +_,11 @@
          this.saveAllChunks(false, true, false, true); // Paper - rewrite chunk system
  
