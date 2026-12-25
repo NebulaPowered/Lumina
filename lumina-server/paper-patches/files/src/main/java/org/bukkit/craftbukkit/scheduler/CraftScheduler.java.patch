@@ -9,3 +9,11 @@
                  // We don't need to parse pending
                  // (async tasks must live with race-conditions if they attempt to cancel between these few lines of code)
              }
+@@ -514,6 +_,7 @@
+     }
+ 
+     protected CraftTask handle(final CraftTask task, final long delay) { // Paper
++        if (true) throw new UnsupportedOperationException(); // Folia - region threading
+         // Paper start
+         if (!this.isAsyncScheduler && !task.isSync()) {
+             this.asyncScheduler.handle(task, delay);

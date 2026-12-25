@@ -8,3 +8,11 @@
          if (entity instanceof ServerPlayer player) {
              ((ChunkSystemServerLevel)this.serverWorld).moonrise$getNearbyPlayers().addPlayer(player);
          }
+@@ -103,6 +_,7 @@
+         if (entity instanceof ThrownEnderpearl enderpearl) {
+             this.removeEnderPearl(CoordinateUtils.getChunkKey(enderpearl.chunkPosition()));
+         }
++        entity.getBukkitEntity().taskScheduler.registerTo(null); // Folia - region threading
+     }
+ 
+     @Override

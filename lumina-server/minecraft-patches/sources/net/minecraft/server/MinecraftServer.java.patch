@@ -236,7 +236,7 @@
              if (this.playerList.getPlayerCount() == 0 && !this.tickRateManager.isSprinting() && this.pluginsBlockingSleep.isEmpty()) { // Paper - API to allow/disallow tick sleeping
                  this.emptyTicks++;
              } else {
-@@ -1598,40 +_,63 @@
+@@ -1598,40 +_,64 @@
                      level.getChunkSource().tick(() -> true, false);
                  }
                  // Paper end - avoid issues with certain tasks not processing during sleep
@@ -270,6 +270,7 @@
 +                net.minecraft.network.PacketProcessor packetProcessor = ((org.bukkit.craftbukkit.entity.CraftPlayer)player.getBukkitEntity()).packetProcessor;
 +                while (ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(player) && packetProcessor.executeSinglePacket());
 +            }
++            ((com.nebulapowered.lumina.threadedregions.scheduler.LuminaWorldScheduler)org.bukkit.Bukkit.getRegionScheduler()).tick();
 +            // now run all the entity schedulers
 +            for (io.papermc.paper.threadedregions.EntityScheduler scheduler : region.world.lumina$regionizedWorldData.entitySchedulerTickList.getAllSchedulers()) {
 +                net.minecraft.world.entity.Entity handle = scheduler.entity.getHandleRaw();
@@ -359,9 +360,12 @@
      private ServerStatus buildServerStatus() {
          ServerStatus.Players players = this.buildPlayerStatus();
          return new ServerStatus(
-@@ -1754,27 +_,13 @@
+@@ -1752,29 +_,15 @@
+         return new ServerStatus.Players(maxPlayers, players.size(), sample);
+     }
  
-     public final io.papermc.paper.threadedregions.EntityScheduler.EntitySchedulerTickList entitySchedulerTickList = new io.papermc.paper.threadedregions.EntityScheduler.EntitySchedulerTickList(); // Paper - optimise Folia entity scheduler
+-    public final io.papermc.paper.threadedregions.EntityScheduler.EntitySchedulerTickList entitySchedulerTickList = new io.papermc.paper.threadedregions.EntityScheduler.EntitySchedulerTickList(); // Paper - optimise Folia entity scheduler
++    // Folia - region threading - moved to regionised data
  
 -    protected void tickChildren(final BooleanSupplier haveTime) {
 +    protected void tickChildren(final BooleanSupplier haveTime, final ServerLevel world) {

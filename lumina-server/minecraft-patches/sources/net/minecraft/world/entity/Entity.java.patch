@@ -13,3 +13,12 @@
      public Entity.@Nullable RemovalReason getRemovalReason() {
          return this.removalReason;
      }
+@@ -5425,7 +_,7 @@
+     // Paper end - Folia schedulers
+     // Paper start - optimise Folia entity scheduler
+     public final void registerScheduler() {
+-        this.getBukkitEntity().taskScheduler.registerTo(net.minecraft.server.MinecraftServer.getServer().entitySchedulerTickList);
++        this.getBukkitEntity().taskScheduler.registerTo(com.nebulapowered.lumina.threadedregions.TickRegionScheduler.getCurrentRegionizedWorldData().entitySchedulerTickList); // Folia - region threading
+     }
+     // Paper end - optimise Folia entity scheduler
+ 
