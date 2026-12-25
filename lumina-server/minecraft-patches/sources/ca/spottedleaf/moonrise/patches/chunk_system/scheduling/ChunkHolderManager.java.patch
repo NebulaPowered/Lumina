@@ -1,6 +1,6 @@
 --- a/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkHolderManager.java
 +++ b/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkHolderManager.java
-@@ -194,6 +_,11 @@
+@@ -194,8 +_,13 @@
      }
  
      public void close(final boolean save, final boolean halt) {
@@ -10,5 +10,73 @@
 +    public void close(final boolean save, final boolean halt, final boolean first, final boolean last, final boolean checkRegions) {
 +        // Folia end - region threading
          TickThread.ensureTickThread("Closing world off-main");
-         if (halt) {
+-        if (halt) {
++        if (first && halt) { // Folia - region threading
              LOGGER.info("Waiting 60s for chunk system to halt for world '" + WorldUtil.getWorldName(this.world) + "'");
+             if (!this.taskScheduler.halt(true, TimeUnit.SECONDS.toNanos(60L))) {
+                 LOGGER.warn("Failed to halt generation/loading tasks for world '" + WorldUtil.getWorldName(this.world) + "'");
+@@ -205,9 +_,10 @@
+         }
+ 
+         if (save) {
+-            this.saveAllChunks(true, true, true, false);
++            this.saveAllChunksRegionised(true, true, true, false, first, last, checkRegions); // Folia - region threading
+         }
+ 
++        if (last) { // Folia - region threading
+         MoonriseRegionFileIO.flush(this.world);
+ 
+         if (halt) {
+@@ -229,6 +_,7 @@
+         }
+ 
+         this.taskScheduler.setShutdown(true);
++        } // Folia - region threading
+     }
+ 
+     void ensureInAutosave(final NewChunkHolder holder) {
+@@ -271,9 +_,20 @@
+ 
+     public void saveAllChunks(final boolean flush, final boolean shutdown, final boolean logProgress,
+                               final boolean emergency) {
+-        final List<NewChunkHolder> holders = this.getChunkHolders();
++        // Folia start - region threading
++        this.saveAllChunksRegionised(flush, shutdown, logProgress, emergency, true, true, true);
++    }
++    public void saveAllChunksRegionised(final boolean flush, final boolean shutdown, final boolean logProgress,
++                                        final boolean emergency, final boolean first, final boolean last, final boolean checkRegion) {
++        final List<NewChunkHolder> holders = new java.util.ArrayList<>();
++        // Lumina - Folia iterates the sections owned by the current region here, a world owns all of its chunk holders
++        if (com.nebulapowered.lumina.threadedregions.TickRegionScheduler.getCurrentWorld() != null) {
++            // the region will be null here on server startup, which issues a save
++            holders.addAll(this.getChunkHolders());
++        }
++        // Folia end - region threading
+ 
+-        if (logProgress) {
++        if (first && logProgress) { // Folia - region threading
+             if (emergency) {
+                 LOGGER.info("Emergency saving all chunkholders for world '" + WorldUtil.getWorldName(this.world) + "'");
+             } else {
+@@ -306,6 +_,12 @@
+         }
+         for (int i = 0, len = holders.size(); i < len; ++i) {
+             final NewChunkHolder holder = holders.get(i);
++            // Folia start - region threading
++            if (!checkRegion && !TickThread.isTickThreadFor(this.world, holder.chunkX, holder.chunkZ)) {
++                // skip holders that would fail the thread check
++                continue;
++            }
++            // Folia end - region threading
+             try {
+                 final NewChunkHolder.SaveStat saveStat = holder.save(shutdown);
+                 if (saveStat != null) {
+@@ -341,7 +_,7 @@
+                 }
+             }
+         }
+-        if (flush) {
++        if (last && flush) { // Folia - region threading
+             MoonriseRegionFileIO.flush(this.world);
+             try {
+                 MoonriseRegionFileIO.flushRegionStorages(this.world);

@@ -1,0 +1,11 @@
+--- a/src/main/java/org/bukkit/craftbukkit/command/ConsoleCommandCompleter.java
++++ b/src/main/java/org/bukkit/craftbukkit/command/ConsoleCommandCompleter.java
+@@ -93,7 +_,7 @@
+      * @return the result, or {@code null} if it failed or timed out
+      */
+     private <T> @Nullable T awaitOnMain(final Supplier<T> task) {
+-        final CompletableFuture<T> future = CompletableFuture.supplyAsync(task, this.server::scheduleOnMain);
++        final CompletableFuture<T> future = CompletableFuture.supplyAsync(task, com.nebulapowered.lumina.threadedregions.RegionizedServer.getInstance()::addTask); // Folia - region threading
+         try {
+             return future.get(BrigadierCommandCompleter.COMPLETION_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+         } catch (final TimeoutException e) {

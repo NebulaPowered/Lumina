@@ -57,6 +57,66 @@
          new org.bukkit.event.world.WorldLoadEvent(level.getWorld()).callEvent(); // Paper - call WorldLoadEvent
      }
  
+@@ -995,7 +_,37 @@
+     }
+     // CraftBukkit end
+ 
++    // Folia start - region threading
++    private final java.util.concurrent.atomic.AtomicBoolean hasStartedShutdownThread = new java.util.concurrent.atomic.AtomicBoolean();
++
++    private void haltServerRegionThreading() {
++        if (this.hasStartedShutdownThread.getAndSet(true)) {
++            // already started shutdown
++            return;
++        }
++        new com.nebulapowered.lumina.threadedregions.WorldShutdownThread("Region shutdown thread").start();
++    }
++
++    public void haltCurrentRegion() {
++        if (!ca.spottedleaf.moonrise.common.util.TickThread.isShutdownThread()) {
++            throw new IllegalStateException();
++        }
++    }
++    // Folia end - region threading
++
+     public void stopServer() {
++        // Folia start - region threading
++        // halt scheduler
++        // don't wait, we may be on a scheduler thread
++        com.nebulapowered.lumina.threadedregions.TickWorlds.getScheduler().halt(false, 0L);
++        // cannot run shutdown logic on this thread, as it may be a scheduler
++        if (true) {
++            if (!ca.spottedleaf.moonrise.common.util.TickThread.isShutdownThread()) {
++                this.haltServerRegionThreading();
++                return;
++            } // else: fall through to regular stop logic
++        }
++        // Folia end - region threading
+         if (Thread.currentThread() == this.serverThread) this.executeAllRecentInternalTasks(); // Paper - execute tasks on stop
+         // CraftBukkit start - prevent double stopping on multiple threads
+         synchronized (this.stopLock) {
+@@ -1023,12 +_,19 @@
+         this.getConnection().stop();
+         this.isSaving = true;
+         if (this.playerList != null) {
+-            LOGGER.info("Saving players");
+-            this.playerList.saveAll();
++            //LOGGER.info("Saving players"); // Folia - move to shutdown thread logic
++            //this.playerList.saveAll(); // Folia - move to shutdown thread logic
+             this.playerList.removeAllForShutdown(this.isRestarting); // Paper
+             this.getConnection().handleAllDisconnections(); // Paper
+         }
+ 
++        // Folia start - region threading
++        if (true) {
++            // the rest till part 2 is handled by the region shutdown thread
++            return;
++        }
++        // Folia end - region threading
++
+         LOGGER.info("Saving worlds");
+ 
+         for (ServerLevel level : this.getAllLevels()) {
 @@ -1058,6 +_,11 @@
          this.saveAllChunks(false, true, false, true); // Paper - rewrite chunk system
  
@@ -69,6 +129,14 @@
          this.savedDataStorage.close();
          this.resources.close();
  
+@@ -1112,6 +_,7 @@
+         if (this.isDebugging()) io.papermc.paper.util.TraceUtil.dumpTraceForThread("Server stopped"); // Paper - Debugging
+         // Paper end
+         this.running = false;
++        this.stopServer(); // Folia - region threading
+         if (wait) {
+             try {
+                 this.serverThread.join();
 @@ -1264,6 +_,18 @@
              this.status = this.buildServerStatus();
  

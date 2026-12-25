@@ -1,0 +1,33 @@
+--- a/src/main/java/io/papermc/paper/console/ConsoleCommandView.java
++++ b/src/main/java/io/papermc/paper/console/ConsoleCommandView.java
+@@ -119,10 +_,10 @@
+     private void scheduleOnce(final AtomicBoolean scheduled, final Runnable task) {
+         if (scheduled.compareAndSet(false, true)) {
+             // schedule rather than execute, so this is always deferred (and coalesced) even when called on the server thread
+-            this.server.schedule(this.server.wrapRunnable(() -> {
++            com.nebulapowered.lumina.threadedregions.RegionizedServer.getInstance().addTask(() -> { // Folia - region threading
+                 scheduled.set(false);
+                 task.run();
+-            }));
++            });
+         }
+     }
+ 
+@@ -183,7 +_,7 @@
+      * @return suggestions future
+      */
+     CompletableFuture<Suggestions> requestServerSuggestions(final String input) {
+-        return this.server.submit(() -> {
++        return CompletableFuture.supplyAsync(() -> { // Folia - region threading
+             final CommandSourceStack source = this.server.createCommandSourceStack();
+             if (source == null) {
+                 return Suggestions.empty();
+@@ -195,7 +_,7 @@
+             return this.server.getCommands().suggestionBox()
+                 .parse(reader, CommandSourceStackSuggestionContext.from(null, source))
+                 .computeSuggestions();
+-        }).thenCompose(Function.identity());
++        }, com.nebulapowered.lumina.threadedregions.RegionizedServer.getInstance()::addTask).thenCompose(Function.identity()); // Folia - region threading
+     }
+ 
+     /**
