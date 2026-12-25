@@ -1,11 +1,25 @@
 --- a/net/minecraft/world/level/Level.java
 +++ b/net/minecraft/world/level/Level.java
-@@ -118,6 +_,8 @@
+@@ -118,6 +_,22 @@
          .build();
      public final List<TickingBlockEntity> blockEntityTickers = new ArrayList<>();
      protected final CollectingNeighborUpdater neighborUpdater;
 +    public final int neighbourUpdateMax; // Folia - region threading
 +    public volatile com.nebulapowered.lumina.threadedregions.RegionizedServer.WorldLevelData tickData; // Folia - region threading
++
++    // Folia start - region ticking
++    public com.nebulapowered.lumina.threadedregions.RegionizedWorldData getCurrentWorldData() {
++        final com.nebulapowered.lumina.threadedregions.RegionizedWorldData ret = com.nebulapowered.lumina.threadedregions.TickRegionScheduler.getCurrentRegionizedWorldData();
++        if (ret == null) {
++            return ret;
++        }
++        Level world = ret.world;
++        if (world != this) {
++            throw new IllegalStateException("World mismatch: expected " + this.getWorld().getName() + " but got " + world.getWorld().getName());
++        }
++        return ret;
++    }
++    // Folia end - region ticking
      private final List<TickingBlockEntity> pendingBlockEntityTickers = new ArrayList<>();
      private boolean tickingBlockEntities;
      protected final Thread thread;

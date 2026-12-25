@@ -4,7 +4,7 @@
      }
  
      @Override
--    protected void tickServer(final BooleanSupplier haveTime) {
+-    public void tickServer(final BooleanSupplier haveTime) {
 -        super.tickServer(haveTime);
 +    // Lumina start - World Threading
 +    public void tickServer(final long startTime, final long scheduledEnd, final long targetBuffer, final com.nebulapowered.lumina.threadedregions.TickWorlds.TickWorldData region) {

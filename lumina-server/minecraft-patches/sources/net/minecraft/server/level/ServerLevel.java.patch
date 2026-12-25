@@ -1,5 +1,16 @@
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
+@@ -206,8 +_,8 @@
+     private final SleepStatus sleepStatus;
+     private int emptyTime;
+     private final PortalForcer portalForcer;
+-    private final LevelTicks<Block> blockTicks = new LevelTicks<>(this::isPositionTickingWithEntitiesLoaded);
+-    private final LevelTicks<Fluid> fluidTicks = new LevelTicks<>(this::isPositionTickingWithEntitiesLoaded);
++    //private final LevelTicks<Block> blockTicks = new LevelTicks<>(this::isPositionTickingWithEntitiesLoaded); // Folia - region threading
++    //private final LevelTicks<Fluid> fluidTicks = new LevelTicks<>(this::isPositionTickingWithEntitiesLoaded); // Folia - region threading
+     private final PathTypeCache pathTypesByPosCache = new PathTypeCache();
+     private final Set<Mob> navigatingMobs = new ObjectOpenHashSet<>();
+     private volatile boolean isUpdatingNavigations;
 @@ -611,6 +_,12 @@
      }
      // Paper end - chunk tick iteration
@@ -13,3 +24,30 @@
      public ServerLevel(
          final MinecraftServer server,
          final Executor executor,
+@@ -850,9 +_,9 @@
+         if (runs) {
+             long gameTime = this.getGameTime();
+             profiler.push("blockTicks");
+-            this.blockTicks.tick(gameTime, paperConfig().environment.maxBlockTicks, this::tickBlock); // Paper - configurable max block ticks
++            this.getCurrentWorldData().getBlockLevelTicks().tick(gameTime, paperConfig().environment.maxBlockTicks, this::tickBlock); // Paper - configurable max block ticks // Folia - region ticking
+             profiler.popPush("fluidTicks");
+-            this.fluidTicks.tick(gameTime, paperConfig().environment.maxFluidTicks, this::tickFluid); // Paper - configurable max fluid ticks
++            this.getCurrentWorldData().getFluidLevelTicks().tick(gameTime, paperConfig().environment.maxFluidTicks, this::tickFluid); // Paper - configurable max fluid ticks // Folia - region ticking
+             profiler.pop();
+         }
+ 
+@@ -2080,12 +_,12 @@
+ 
+     @Override
+     public LevelTicks<Block> getBlockTicks() {
+-        return this.blockTicks;
++        return this.getCurrentWorldData().getBlockLevelTicks(); // Folia - region ticking
+     }
+ 
+     @Override
+     public LevelTicks<Fluid> getFluidTicks() {
+-        return this.fluidTicks;
++        return this.getCurrentWorldData().getFluidLevelTicks(); // Folia - region ticking
+     }
+ 
+     @Override
