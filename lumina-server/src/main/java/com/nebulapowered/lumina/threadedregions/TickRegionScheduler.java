@@ -12,7 +12,7 @@ import ca.spottedleaf.concurrentutil.scheduler.StealingScheduledThreadPool;
 import ca.spottedleaf.moonrise.common.util.MoonriseConstants;
 import ca.spottedleaf.moonrise.common.util.TickThread;
 import com.mojang.logging.LogUtils;
-import io.papermc.paper.threadedregions.TickRegions;
+import io.papermc.paper.util.TraceUtil;
 import it.unimi.dsi.fastutil.ints.Int2IntLinkedOpenHashMap;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
@@ -144,6 +144,11 @@ public class TickRegionScheduler {
             throw new IllegalStateException("Trying to double unset ticking region!");
         }
         tickThreadRunner.currentTickingWorld = world;
+        if (world != null) {
+            tickThreadRunner.currentTickingWorldRegionizedData = world.lumina$regionizedWorldData;
+        } else {
+            tickThreadRunner.currentTickingWorldRegionizedData = null;
+        }
     }
 
     private static void setTickTask(final @Nullable SchedulableTick task) {
@@ -181,6 +186,37 @@ public class TickRegionScheduler {
         this.scheduler.schedule(region);
     }
 
+    /**
+     * Attempts to de-schedule the provided region. If the current region cannot be cancelled for its next tick or task
+     * execution, then it will be cancelled after.
+     */
+    public void descheduleRegion(final WorldScheduleHandle region) {
+        // To avoid acquiring any of the locks the scheduler may be using, we
+        // simply cancel the next action.
+        region.markNonSchedulable();
+    }
+
+    public boolean halt(final boolean sync, final long maxWaitNS) {
+        this.scheduler.halt();
+        if (!sync) {
+            return this.scheduler.getAliveThreads().length == 0;
+        }
+
+        return this.scheduler.join(maxWaitNS == 0L ? 0L : Math.max(1L, TimeUnit.NANOSECONDS.toMillis(maxWaitNS)));
+    }
+
+    void dumpAliveThreadTraces(final String reason) {
+        for (final Thread thread : this.scheduler.getAliveThreads()) {
+            if (thread.isAlive()) {
+                TraceUtil.dumpTraceForThread(thread, reason);
+            }
+        }
+    }
+
+    public void setHasTasks(final WorldScheduleHandle region) {
+        this.scheduler.notifyTasks(region);
+    }
+
     private void uncaughtException(final Thread thread, final Throwable throwable) {
         LOGGER.error("Uncaught exception in tick thread \"{}\"", thread.getName(), throwable);
 
@@ -188,8 +224,7 @@ public class TickRegionScheduler {
         // we CANNOT sync, because WE ARE ON A SCHEDULER THREAD
         this.scheduler.halt();
 
-        throw new UnsupportedOperationException("Not implemented"); // FIXME: Lumina
-        // MinecraftServer.getServer().stopServer();
+        MinecraftServer.getServer().stopServer();
     }
 
     private void regionFailed(final WorldScheduleHandle handle, final boolean executingTasks, final Throwable thr) {
@@ -204,8 +239,7 @@ public class TickRegionScheduler {
 
         LOGGER.error("World [{}] failed to {}:", worldKey, executingTasks ? "execute tasks" : "tick", thr);
 
-        throw new UnsupportedOperationException("Not implemented"); // FIXME: Lumina
-        // MinecraftServer.getServer().stopServer();
+        MinecraftServer.getServer().stopServer();
     }
 
     /**
@@ -223,8 +257,11 @@ public class TickRegionScheduler {
      * Returns the current ticking region's world regionised data, or {@code null} if there is no ticking region.
      * If this thread is not a TickThread, then returns {@code null}.
      */
-    public static RegionizedWorldData getCurrentRegionizedWorldData() {
-        throw new UnsupportedOperationException("Not implemented"); // FIXME: Lumina
+    public static @Nullable RegionizedWorldData getCurrentRegionizedWorldData() {
+        if (!(Thread.currentThread() instanceof TickThreadRunner tickThreadRunner)) {
+            return WorldShutdownThread.getWorldData();
+        }
+        return tickThreadRunner.currentTickingWorldRegionizedData;
     }
 
 
@@ -234,6 +271,7 @@ public class TickRegionScheduler {
     private static final class TickThreadRunner extends TickThread {
 
         private @Nullable ServerLevel currentTickingWorld;
+        private @Nullable RegionizedWorldData currentTickingWorldRegionizedData;
         private @Nullable SchedulableTick currentTickingTask;
 
         public TickThreadRunner(final ThreadGroup group, final Runnable run, final String name) {
@@ -258,7 +296,7 @@ public class TickRegionScheduler {
         protected long intermediateTaskTime = 0L;
         protected long intermediateTaskTimeCPU = 0L;
 
-        // TODO: public final TickWorlds.TickWorldData region;
+        public final TickWorlds.@Nullable TickWorldData region;
         public final @Nullable ServerLevel world;
         private final AtomicBoolean cancelled = new AtomicBoolean();
 
@@ -266,7 +304,7 @@ public class TickRegionScheduler {
 
         private TickRegionScheduler scheduler;
 
-        public WorldScheduleHandle(final @Nullable ServerLevel world, final long firstStart) {
+        public WorldScheduleHandle(final TickWorlds.@Nullable TickWorldData region, final long firstStart) {
             this.currentTick = 0L;
             this.lastTickStart = TimeUtil.DEADLINE_NOT_SET;
             this.tickTimes5s = new TickData(TimeUnit.SECONDS.toNanos(5L));
@@ -274,7 +312,8 @@ public class TickRegionScheduler {
             this.tickTimes1m = new TickData(TimeUnit.MINUTES.toNanos(1L));
             this.tickTimes5m = new TickData(TimeUnit.MINUTES.toNanos(5L));
             this.tickTimes15m = new TickData(TimeUnit.MINUTES.toNanos(15L));
-            this.world = world;
+            this.region = region;
+            this.world = region == null ? null : region.world;
 
             this.setScheduledStart(firstStart);
             this.tickSchedule = new Schedule(firstStart == TimeUtil.DEADLINE_NOT_SET ? firstStart : firstStart - TIME_BETWEEN_TICKS);

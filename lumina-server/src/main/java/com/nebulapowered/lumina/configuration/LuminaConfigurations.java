@@ -7,6 +7,8 @@ import io.papermc.paper.configuration.ConfigurationPart;
 import io.papermc.paper.configuration.constraint.Constraint;
 import io.papermc.paper.configuration.constraint.Constraints;
 import io.papermc.paper.configuration.mapping.InnerClassFieldDiscoverer;
+import io.papermc.paper.configuration.mapping.LoadMethodProcessor;
+import io.papermc.paper.configuration.mapping.SideEffect;
 import io.papermc.paper.configuration.serializer.EnumValueSerializer;
 import java.io.IOException;
 import java.lang.reflect.Type;
@@ -14,6 +16,7 @@ import java.nio.file.AccessDeniedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import net.minecraft.server.MinecraftServer;
 import org.geysermc.configurate.yaml.YamlConfigurationLoader;
 import org.jspecify.annotations.NullMarked;
 import org.slf4j.Logger;
@@ -25,11 +28,6 @@ import org.spongepowered.configurate.objectmapping.ObjectMapper;
 
 import static io.leangen.geantyref.GenericTypeReflector.erase;
 
-/**
- * Loads the Lumina configuration files, following the structure of
- * {@link io.papermc.paper.configuration.PaperConfigurations}.
- * Only the global configuration exists for now.
- */
 @NullMarked
 public final class LuminaConfigurations {
 
@@ -63,8 +61,9 @@ public final class LuminaConfigurations {
         return ConfigurationPart.class.isAssignableFrom(erase(type));
     }
 
-    private static ObjectMapper.Factory createGlobalObjectMapperFactory() {
+    private static ObjectMapper.Factory createGlobalObjectMapperFactory(final MinecraftServer server) {
         return ObjectMapper.factoryBuilder()
+            .addPostProcessor(new LoadMethodProcessor<>(SideEffect.class, MinecraftServer.class, server))
             .addConstraint(Constraint.class, new Constraint.Factory())
             .addConstraint(Constraints.Min.class, new Constraints.Min.Factory())
             .addConstraint(Constraints.Max.class, new Constraints.Max.Factory())
@@ -72,8 +71,8 @@ public final class LuminaConfigurations {
             .build();
     }
 
-    private static ConfigurationOptions defaultGlobalOptions(final ConfigurationOptions options) {
-        final ObjectMapper.Factory factory = createGlobalObjectMapperFactory();
+    private static ConfigurationOptions defaultGlobalOptions(final ConfigurationOptions options, final MinecraftServer server) {
+        final ObjectMapper.Factory factory = createGlobalObjectMapperFactory(server);
         return options
             .header(GLOBAL_HEADER)
             .serializers(builder -> builder
@@ -82,10 +81,10 @@ public final class LuminaConfigurations {
                 .registerAnnotatedObjects(factory));
     }
 
-    public LuminaGlobalConfiguration initializeGlobalConfiguration() throws ConfigurateException {
+    public LuminaGlobalConfiguration initializeGlobalConfiguration(final MinecraftServer server) throws ConfigurateException {
         final Path configFile = this.globalFolder.resolve(GLOBAL_CONFIG_FILE_NAME);
         final YamlConfigurationLoader loader = ConfigurationLoaders.naturallySorted()
-            .defaultOptions(LuminaConfigurations::defaultGlobalOptions)
+            .defaultOptions(options -> defaultGlobalOptions(options, server))
             .path(configFile)
             .build();
         final ConfigurationNode node;

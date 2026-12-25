@@ -2,6 +2,8 @@ package com.nebulapowered.lumina.threadedregions;
 
 import ca.spottedleaf.common.util.TimeUtil;
 import ca.spottedleaf.concurrentutil.collection.MultiThreadedQueue;
+import ca.spottedleaf.concurrentutil.completable.Completable;
+import ca.spottedleaf.moonrise.common.util.TickThread;
 import com.mojang.logging.LogUtils;
 import io.papermc.paper.threadedregions.RegionizedServerInitEvent;
 import io.papermc.paper.threadedregions.scheduler.FoliaGlobalRegionScheduler;
@@ -13,6 +15,7 @@ import net.minecraft.network.PacketProcessor;
 import net.minecraft.network.PacketSendListener;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.common.ClientboundDisconnectPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.dedicated.DedicatedServer;
@@ -34,8 +37,9 @@ public final class RegionizedServer {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final RegionizedServer INSTANCE = new RegionizedServer();
 
-    // TODO: public final RegionizedTaskQueue taskQueue = new RegionizedTaskQueue();
+    public final RegionizedTaskQueue taskQueue = new RegionizedTaskQueue();
 
+    private long lastMapAutoSave = System.nanoTime();
     private final CopyOnWriteArrayList<ServerLevel> worlds = new CopyOnWriteArrayList<>();
     private final CopyOnWriteArrayList<Connection> connections = new CopyOnWriteArrayList<>();
 
@@ -59,25 +63,55 @@ public final class RegionizedServer {
 
     public void addWorld(final ServerLevel world) {
         this.worlds.add(world);
+        TickWorlds.scheduleWorld(world);
     }
 
     public void init() {
         // call init event _before_ scheduling anything
         new RegionizedServerInitEvent().callEvent();
 
+        // now we can schedule
         this.tickHandle.setInitialStart(System.nanoTime() + TickRegionScheduler.TIME_BETWEEN_TICKS);
         TickWorlds.getScheduler().scheduleRegion(this.tickHandle);
         TickWorlds.start();
     }
 
-    private boolean hasAnyGlobalChunkTasks() {
-        throw new UnsupportedOperationException("Not implemented"); // FIXME: Lumina
-        // for (final ServerLevel world : this.worlds) {
-        //     if (world.taskQueueRegionData.hasGlobalChunkTasks()) {
-        //         return true;
-        //     }
-        // }
-        // return false;
+    public void invalidateStatus() {
+        this.lastServerStatus = 0L;
+    }
+
+    public void addTaskWithoutNotify(final Runnable run) {
+        this.globalTickQueue.add(run);
+    }
+
+    public void addTask(final Runnable run) {
+        this.addTaskWithoutNotify(run);
+        this.notifyTasks();
+    }
+
+    public void notifyTasks() {
+        TickWorlds.getScheduler().setHasTasks(this.tickHandle);
+    }
+
+    // Lumina - Folia has "global chunk tasks" here: chunk tasks for a position that has no region to run them, which
+    //  only the global tick thread can drain. A world always has its handle scheduled, so they do not exist
+
+    public <T extends PacketListener> void schedulePacket(final T packetListener, final Packet<T> packet) {
+        if (this.packetProcessor.scheduleIfPossible(packetListener, packet)) {
+            this.notifyTasks();
+        }
+    }
+
+    public void blockOn(final Runnable run) {
+        if (isGlobalTickThread()) {
+            run.run();
+            return;
+        }
+        Completable.suppliedAsync(() -> {
+            run.run();
+            return null;
+        }, this::addTask).join();
+        return;
     }
 
     /**
@@ -85,7 +119,14 @@ public final class RegionizedServer {
      * @throws IllegalStateException If there is no current region.
      */
     public static long getCurrentTick() throws IllegalStateException {
-        throw new UnsupportedOperationException("Not implemented"); // FIXME: Lumina
+        final ServerLevel world = TickRegionScheduler.getCurrentWorld();
+        if (world == null) {
+            if (TickThread.isShutdownThread()) {
+                return 0L;
+            }
+            throw new IllegalStateException("No currently ticking region");
+        }
+        return world.lumina$tickData.getCurrentTick();
     }
 
     public static boolean isGlobalTickThread() {
@@ -160,19 +201,10 @@ public final class RegionizedServer {
             return this.server.packetProcessor.executeSinglePacket();
         }
 
-        private boolean runGlobalTask() {
-            throw new UnsupportedOperationException("Not implemented"); // FIXME: Lumina
-            // boolean ret = false;
-            // for (final ServerLevel world : this.server.worlds) {
-            //     ret |= world.taskQueueRegionData.executeGlobalChunkTask();
-            // }
-            // return ret;
-        }
-
         @Override
         protected void runRegionTasks(final BooleanSupplier canContinue) {
             do {
-                if (!this.runOneTask() && !this.runOnePacketTask() && !this.runGlobalTask()) {
+                if (!this.runOneTask() && !this.runOnePacketTask()) {
                     return;
                 }
             } while (canContinue.getAsBoolean());
@@ -180,8 +212,7 @@ public final class RegionizedServer {
 
         @Override
         protected boolean hasIntermediateTasks() {
-            throw new UnsupportedOperationException("Not implemented"); // FIXME: Lumina
-            // return !this.server.globalTickQueue.isEmpty() || this.server.packetProcessor.hasPackets() || this.server.hasAnyGlobalChunkTasks();
+            return !this.server.globalTickQueue.isEmpty() || this.server.packetProcessor.hasPackets();
         }
     }
 
@@ -197,8 +228,7 @@ public final class RegionizedServer {
         // scheduler
         ((FoliaGlobalRegionScheduler) Bukkit.getGlobalRegionScheduler()).tick();
 
-        // clock tick
-        this.tickClocks();
+        // Lumina - Folia ticks the clocks here, each Lumina world ticks its own (see MinecraftServer#tickChildren)
 
         // commands
         ((DedicatedServer) MinecraftServer.getServer()).handleConsoleInputs();
@@ -211,6 +241,11 @@ public final class RegionizedServer {
         // tick player ping sample
         this.tickPlayerSample();
 
+        // Lumina - Folia ticks the non-regionised part of every world here (RegionizedServer#globalTick(ServerLevel, long)):
+        //  world border, weather, sleep, raids, sky brightness and time. Each Lumina world does that in its own tick
+
+        this.autoSaveMaps();
+
         // tick connections
         this.tickConnections();
 
@@ -219,31 +254,29 @@ public final class RegionizedServer {
     }
 
     private void tickPlayerSample() {
-        throw new UnsupportedOperationException("Not implemented"); // FIXME: Lumina
-        // final MinecraftServer mcServer = MinecraftServer.getServer();
-        //
-        // final long currtime = System.nanoTime();
-        //
-        // // player ping sample
-        // // copied from MinecraftServer#tickServer
-        // // note: we need to reorder setPlayers to be the last operation it does, rather than the first to avoid publishing
-        // // an uncomplete status
-        // if (currtime - this.lastServerStatus >= MinecraftServer.STATUS_EXPIRE_TIME_NANOS) {
-        //     this.lastServerStatus = currtime;
-        //     mcServer.rebuildServerStatus();
-        // }
+        final MinecraftServer mcServer = MinecraftServer.getServer();
+
+        final long currtime = System.nanoTime();
+
+        // player ping sample
+        // copied from MinecraftServer#tickServer
+        // note: we need to reorder setPlayers to be the last operation it does, rather than the first to avoid publishing
+        // an uncomplete status
+        if (currtime - this.lastServerStatus >= MinecraftServer.STATUS_EXPIRE_TIME_NANOS) {
+            this.lastServerStatus = currtime;
+            mcServer.rebuildServerStatus();
+        }
     }
 
-    private void tickClocks() {
-        // Paper start - per-world time
-        if (io.papermc.paper.configuration.GlobalConfiguration.get().time.affectsAllWorlds) {
-            MinecraftServer.getServer().clockManager().tick();
-        } else {
-            for (ServerLevel level : this.worlds) {
-                level.clockManager().tick();
-            }
+    private void autoSaveMaps() {
+        final MinecraftServer server = MinecraftServer.getServer();
+        final int autoSavePeriod = server.autosavePeriod;
+        final long currTime = System.nanoTime();
+        if (autoSavePeriod > 0 && (currTime - this.lastMapAutoSave) > (java.util.concurrent.TimeUnit.SECONDS.toNanos((long)autoSavePeriod) / 20L)) {
+            this.lastMapAutoSave = currTime;
+            server.mapDataCache.unloadUnused();
+            server.getDataStorage().saveMaps();
         }
-        // Paper end - per-world time
     }
 
     private void tickConnections() {
@@ -300,5 +333,7 @@ public final class RegionizedServer {
         //
         // return false;
     }
+
+    public static final record WorldLevelData(ServerLevel world, long nonRedstoneGameTime) {}
 
 }

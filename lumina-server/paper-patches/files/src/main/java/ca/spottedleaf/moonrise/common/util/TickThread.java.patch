@@ -1,5 +1,23 @@
 --- a/src/main/java/ca/spottedleaf/moonrise/common/util/TickThread.java
 +++ b/src/main/java/ca/spottedleaf/moonrise/common/util/TickThread.java
+@@ -16,7 +_,16 @@
+     private static final Logger LOGGER = LoggerFactory.getLogger(TickThread.class);
+ 
+     private static String getThreadContext() {
+-        return "thread=" + Thread.currentThread().getName();
++        // Folia start - region threading
++        final Thread thread = Thread.currentThread();
++
++        if (!(thread instanceof TickThread)) {
++            return "[thread=" + thread + ",class=" + thread.getClass().getName() + "]";
++        }
++
++        final net.minecraft.server.level.ServerLevel world = com.nebulapowered.lumina.threadedregions.TickRegionScheduler.getCurrentWorld(); // Lumina - Thread checks
++        return "[thread=" + thread.getName() + ",class=" + thread.getClass().getName() + ",world=" + (world == null ? "null" : WorldUtil.getWorldName(world)) + "]";
++        // Folia end - region threading
+     }
+ 
+     /**
 @@ -93,6 +_,15 @@
          }
      }
@@ -16,7 +34,7 @@
      public final int id; /* We don't override getId as the spec requires that it be unique (with respect to all other threads) */
  
      private static final AtomicInteger ID_GENERATOR = new AtomicInteger();
-@@ -123,50 +_,61 @@
+@@ -123,50 +_,90 @@
      }
  
      public static boolean isShutdownThread() {
@@ -77,7 +95,36 @@
      public static boolean isTickThreadFor(final Entity entity) {
 -        return isTickThread();
 -    }
-+        return isTickThreadFor(entity.level()); // Lumina - Thread checks
++        // Folia start - region threading
++        if (entity == null) {
++            return true;
++        }
++        final net.minecraft.server.level.ServerLevel tickingWorld = com.nebulapowered.lumina.threadedregions.TickRegionScheduler.getCurrentWorld(); // Lumina - Thread checks
++        if (tickingWorld == null) {
++            if (com.nebulapowered.lumina.threadedregions.RegionizedServer.isGlobalTickThread()) {
++                // FIXME: Lumina - Folia lets the global tick thread own a player only while its connection is not owned
++                //  by a region (ServerGamePacketListenerImpl#waitingForSwitchToConfig,
++                //  ServerConfigurationPacketListenerImpl#switchToMain), the connection handling is not ported yet
++                return entity instanceof net.minecraft.server.level.ServerPlayer;
++            }
++            if (isShutdownThread()) {
++                return true;
++            }
++            if (entity instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
++                // off-main access to server player is never ok, server player is owned by one of global context or region context always
++                return false;
++            }
++            // only own entities that have not yet been added to the world
++
++            // if the entity is removed, then it was in the world previously - which means that a region containing its location
++            // owns it
++            // if the entity has a callback, then it is contained in a world
++            return entity.hasNullCallback() && !entity.isRemoved();
++        }
++
++        // Lumina - the world is the region: whoever ticks the world owns everything in it
++        return entity.level() == tickingWorld;
++        // Folia end - region threading
 +    }
 +
 +    // Lumina start - Thread checks
