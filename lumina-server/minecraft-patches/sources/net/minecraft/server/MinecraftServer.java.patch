@@ -220,6 +220,15 @@
              // Spigot start
              // Paper start
              LOGGER.info("Running delayed init tasks");
+@@ -1331,7 +_,7 @@
+                 boolean sprinting = thisTickNanos == 0L;
+                 if (this.debugCommandProfilerDelayStart) {
+                     this.debugCommandProfilerDelayStart = false;
+-                    this.debugCommandProfiler = new MinecraftServer.TimeProfiler(Util.getNanos(), this.tickCount);
++                    //this.debugCommandProfiler = new MinecraftServer.TimeProfiler(Util.getNanos(), this.tickCount); // Folia - region threading
+                 }
+ 
+                 // Paper - improve tick loop - done above
 @@ -1568,12 +_,12 @@
          return false;
      }
@@ -476,3 +485,18 @@
          for (ServerPlayer player : this.playerList.getPlayers()) {
              player.connection.chunkSender.sendNextChunks(player);
              player.connection.resumeFlushing();
+@@ -2866,13 +_,7 @@
+     }
+ 
+     public ProfileResults stopTimeProfiler() {
+-        if (this.debugCommandProfiler == null) {
+-            return EmptyProfileResults.EMPTY;
+-        }
+-
+-        ProfileResults results = this.debugCommandProfiler.stop(Util.getNanos(), this.tickCount);
+-        this.debugCommandProfiler = null;
+-        return results;
++        throw new UnsupportedOperationException(); // Folia - region threading
+     }
+ 
+     public int getMaxChainedNeighborUpdates() {

@@ -36,6 +36,15 @@
              profiler.pop();
          }
  
+@@ -953,7 +_,7 @@
+             long time = this.levelData.getGameTime() + 1L;
+             this.serverLevelData.setGameTime(time);
+             Profiler.get().push("scheduledFunctions");
+-            this.scheduledEvents.tick(this.server, time); // Paper - per-level scheduledEvents
++            //this.scheduledEvents.tick(this.server, time); // Paper - per-level scheduledEvents // Folia - region threading - TODO any way to bring this in?
+             Profiler.get().pop();
+         }
+     }
 @@ -2080,12 +_,12 @@
  
      @Override
