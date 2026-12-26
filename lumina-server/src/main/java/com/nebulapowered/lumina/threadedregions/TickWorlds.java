@@ -89,6 +89,10 @@ public final class TickWorlds {
             this.chunkCount.setRelease(data == null ? 0 : data.getChunkCount());
         }
 
+        public static void updateWorld(final ServerLevel world) {
+            world.lumina$tickData.getRegionStats().updateFrom(world.lumina$regionizedWorldData);
+        }
+
         static void updateCurrentRegion() {
             final RegionizedWorldData worldData = TickRegionScheduler.getCurrentRegionizedWorldData();
             worldData.regionData.getRegionStats().updateFrom(worldData);

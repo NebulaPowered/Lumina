@@ -69,10 +69,6 @@ public final class RegionizedWorldData {
         this.redstoneTime = to;
     }
 
-    // ticking chunks
-    private static final LevelChunk[] EMPTY_CHUNK_ARRAY = new LevelChunk[0];
-    private final ReferenceList<LevelChunk> chunks = new ReferenceList<>(EMPTY_CHUNK_ARRAY);
-
     // Paper/CB api hook misc
     // Paper start - Optimize Hoppers
     public boolean skipPullModeEventFire = false;
@@ -227,6 +223,7 @@ public final class RegionizedWorldData {
 
     // ticking chunks
     public int getChunkCount() {
-        return this.chunks.size();
+        // Lumina - the loaded chunk list is per-world already, it stays in ServerLevel
+        return this.world.moonrise$getLoadedChunks().size();
     }
 }
