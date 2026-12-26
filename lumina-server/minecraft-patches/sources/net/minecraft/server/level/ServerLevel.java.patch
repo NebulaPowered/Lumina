@@ -60,3 +60,12 @@
      }
  
      @Override
+@@ -3064,7 +_,7 @@
+                 ServerLevel.this.getWaypointManager().untrackWaypoint(waypoint);
+             }
+ 
+-            ServerLevel.this.getScoreboard().entityRemoved(entity);
++            //ServerLevel.this.getScoreboard().entityRemoved(entity); // Folia - region threading
+         }
+ 
+         @Override
