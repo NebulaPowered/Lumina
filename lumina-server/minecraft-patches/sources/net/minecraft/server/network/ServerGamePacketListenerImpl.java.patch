@@ -27,6 +27,14 @@
              } else {
                  chatHandler.run();
              }
+@@ -2695,6 +_,7 @@
+         if (rawMessage.isEmpty()) {
+             LOGGER.warn("{} tried to send an empty message", this.player.getScoreboardName());
+         } else if (this.getCraftPlayer().isConversing()) {
++            if (true) throw new UnsupportedOperationException(); // Folia - region threading
+             final String conversationInput = rawMessage;
+             this.server.processQueue.add(() -> ServerGamePacketListenerImpl.this.getCraftPlayer().acceptConversationInput(conversationInput));
+         } else if (this.player.getChatVisibility() == ChatVisiblity.SYSTEM) { // Re-add "Command Only" flag check
 @@ -2902,8 +_,25 @@
      // Spigot end
  
@@ -54,3 +62,33 @@
          this.send(ClientboundStartConfigurationPacket.INSTANCE);
          this.connection.setupOutboundProtocol(ConfigurationProtocols.CLIENTBOUND);
      }
+@@ -3790,7 +_,7 @@
+         this.chatMessageChain
+             .append(
+                 () -> {
+-                    this.server.executeBlocking(() -> { // Paper - Broadcast chat session update sync
++                    com.nebulapowered.lumina.threadedregions.RegionizedServer.getInstance().blockOn(() -> { // Paper - Broadcast chat session update sync // Folia - region threading
+                     this.player.setChatSession(chatSession);
+                     this.server
+                         .getPlayerList()
+@@ -3898,19 +_,7 @@
+ 
+     @Override
+     public void disconnectAsync(final net.minecraft.network.DisconnectionDetails disconnectionInfo) {
+-        if (this.cserver.isPrimaryThread()) {
+-            this.disconnect(disconnectionInfo);
+-            return;
+-        }
+-
+-        this.connection.setReadOnly();
+-        this.server.scheduleOnMain(() -> {
+-            this.disconnect(disconnectionInfo);
+-            if (this.player.quitReason == null) {
+-                // cancelled
+-                this.connection.enableAutoRead();
+-            }
+-        });
++        this.disconnect(disconnectionInfo); // Folia - threaded regions
+     }
+ 
+     public final boolean isDisconnected() {
