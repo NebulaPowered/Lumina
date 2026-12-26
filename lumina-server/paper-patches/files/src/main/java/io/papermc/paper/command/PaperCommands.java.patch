@@ -1,12 +1,13 @@
 --- a/src/main/java/io/papermc/paper/command/PaperCommands.java
 +++ b/src/main/java/io/papermc/paper/command/PaperCommands.java
-@@ -25,8 +_,8 @@
+@@ -25,8 +_,9 @@
  
      public static void registerCommands(final MinecraftServer server) {
          COMMANDS.put("paper", new PaperCommand("paper"));
 -        COMMANDS.put("tps", new TicksPerSecondCommand("tps")); // from spigot
 -        COMMANDS.put("restart", new RestartCommand("restart")); // from spigot
 +        //COMMANDS.put("tps", new TicksPerSecondCommand("tps")); // from spigot // Folia - region threading
++        COMMANDS.put("tps", new com.nebulapowered.lumina.threadedregions.commands.CommandServerHealth()); // Folia - region threading
 +        //COMMANDS.put("restart", new RestartCommand("restart")); // from spigot // Folia - region threading
  
          COMMANDS.forEach((s, command) -> {
