@@ -1,0 +1,13 @@
+--- a/net/minecraft/world/item/ItemStack.java
++++ b/net/minecraft/world/item/ItemStack.java
+@@ -414,8 +_,8 @@
+                 capturedBlockEntities = new java.util.ArrayList<>(level.capturedBlockEntities.values());
+                 level.capturedBlockEntities.clear();
+ 
+-                treeType = net.minecraft.world.level.block.SaplingBlock.treeType;
+-                net.minecraft.world.level.block.SaplingBlock.treeType = null;
++                treeType = net.minecraft.world.level.block.SaplingBlock.treeTypeRT.get(); // Folia - region threading
++                net.minecraft.world.level.block.SaplingBlock.treeTypeRT.set(null); // Folia - region threading
+             }
+ 
+             DataComponentPatch newPatch = this.components.asPatch();

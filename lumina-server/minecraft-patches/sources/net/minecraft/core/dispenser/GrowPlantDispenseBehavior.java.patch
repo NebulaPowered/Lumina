@@ -1,0 +1,13 @@
+--- a/net/minecraft/core/dispenser/GrowPlantDispenseBehavior.java
++++ b/net/minecraft/core/dispenser/GrowPlantDispenseBehavior.java
+@@ -37,8 +_,8 @@
+             capturedBlockStates = new java.util.ArrayList<>(level.capturedBlockStates.values());
+             level.capturedBlockStates.clear();
+ 
+-            treeType = net.minecraft.world.level.block.SaplingBlock.treeType;
+-            net.minecraft.world.level.block.SaplingBlock.treeType = null;
++            treeType = net.minecraft.world.level.block.SaplingBlock.treeTypeRT.get();
++            net.minecraft.world.level.block.SaplingBlock.treeTypeRT.set(null); // Folia - region threading
+         }
+         // Paper end
+         // CraftBukkit start
