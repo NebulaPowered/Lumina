@@ -9,11 +9,10 @@
      private static final int NEUTRAL_MOB_DEATH_NOTIFICATION_RADII_XZ = 32;
      private static final int NEUTRAL_MOB_DEATH_NOTIFICATION_RADII_Y = 10;
      private static final int FLY_STAT_RECORDING_SPEED = 25;
-@@ -551,6 +_,142 @@
-             || state.is(Blocks.END_GATEWAY)
+@@ -552,6 +_,142 @@
              || state.is(Blocks.NETHER_PORTAL) && this.level().getGameRules().get(GameRules.PLAYERS_NETHER_PORTAL_DEFAULT_DELAY) == 0;
      }
-+
+ 
 +    // Folia start - region threading
 +    private static final int SPAWN_RADIUS_SELECTION_SEARCH = 5;
 +
@@ -149,6 +148,327 @@
 +
 +    }
 +    // Folia end - region threading
- 
++
      @Override
      public BlockPos adjustSpawnLocation(final ServerLevel level, final BlockPos spawnSuggestion) {
+         CompletableFuture<Vec3> future = PlayerSpawnFinder.findSpawn(level, spawnSuggestion);
+@@ -1595,6 +_,319 @@
+             this.seenCredits = true;
+         }
+     }
++
++    // Folia start - region threading
++    /**
++     * Teleport flag indicating that the player is to be respawned, expected to only be used
++     * internally for {@link #respawn(java.util.function.Consumer, org.bukkit.event.player.PlayerRespawnEvent.RespawnReason)}
++     */
++    public static final long TELEPORT_FLAGS_PLAYER_RESPAWN    = Long.MIN_VALUE >>> 0;
++
++    public void exitEndCredits() {
++        if (!this.wonGame) {
++            // not in the end credits anymore
++            return;
++        }
++        this.wonGame = false;
++
++        this.respawn((player) -> {
++            CriteriaTriggers.CHANGED_DIMENSION.trigger(player, Level.END, Level.OVERWORLD);
++        }, org.bukkit.event.player.PlayerRespawnEvent.RespawnReason.END_PORTAL, true);
++    }
++
++    public void respawn(java.util.function.Consumer<ServerPlayer> respawnComplete, org.bukkit.event.player.PlayerRespawnEvent.RespawnReason reason) {
++        this.respawn(respawnComplete, reason, false);
++    }
++
++    private void respawn(java.util.function.Consumer<ServerPlayer> respawnComplete, org.bukkit.event.player.PlayerRespawnEvent.RespawnReason reason, boolean alive) {
++        ca.spottedleaf.moonrise.common.util.TickThread.ensureTickThread(this, "Cannot respawn entity async");
++
++        this.getBukkitEntity(); // force bukkit entity to be created before TPing
++
++        if (alive != this.isAlive()) {
++            throw new IllegalStateException("isAlive expected = " + alive);
++        }
++
++        if (!this.hasNullCallback()) {
++            this.unRide();
++        }
++
++        if (this.isVehicle() || this.isPassenger()) {
++            throw new IllegalStateException("Dead player should not be a vehicle or passenger");
++        }
++
++        ServerLevel origin = this.level();
++        ServerPlayer.RespawnConfig respawnConfig = this.getRespawnConfig();
++        ServerLevel respawnWorld = this.server.getLevel(ServerPlayer.RespawnConfig.getDimensionOrDefault(respawnConfig));
++
++        // modified based off PlayerList#respawn
++
++        EntityTreeNode passengerTree = this.makePassengerTree();
++
++        this.isChangingDimension = true;
++        origin.removePlayerImmediately(this, RemovalReason.CHANGED_DIMENSION);
++        // reset player if needed, only after removal from world
++        if (!alive) {
++            ServerPlayer.this.reset();
++        }
++        // must be manually removed from connections, delay until after reset() so that we do not trip any thread checks
++        this.level().getCurrentWorldData().removeConnection(this);
++
++        ca.spottedleaf.concurrentutil.completable.CallbackCompletable<org.bukkit.Location> spawnPosComplete =
++            new ca.spottedleaf.concurrentutil.completable.CallbackCompletable<>();
++        boolean[] usedRespawnAnchor = new boolean[1];
++
++        // set up post spawn location logic
++        spawnPosComplete.addWaiter((spawnLoc, throwable) -> {
++            // update pos and velocity
++            ServerPlayer.this.setPosRaw(spawnLoc.getX(), spawnLoc.getY(), spawnLoc.getZ());
++            ServerPlayer.this.setYRot(spawnLoc.getYaw());
++            ServerPlayer.this.setYHeadRot(spawnLoc.getYaw());
++            ServerPlayer.this.setXRot(spawnLoc.getPitch());
++            ServerPlayer.this.setDeltaMovement(Vec3.ZERO);
++            // placeInAsync will update the world
++
++            this.placeInAsync(
++                origin,
++                // use the load chunk flag just in case the spawn loc isn't loaded, and to ensure the chunks
++                // stay loaded for a bit with the teleport ticket
++                ((org.bukkit.craftbukkit.CraftWorld)spawnLoc.getWorld()).getHandle(),
++                TELEPORT_FLAG_LOAD_CHUNK | TELEPORT_FLAGS_PLAYER_RESPAWN,
++                passengerTree, // note: we expect this to just be the player, no passengers
++                (entity) -> {
++                    // now the player is in the world, and can receive sound
++                    if (usedRespawnAnchor[0]) {
++                        ServerPlayer.this.connection.send(
++                            new net.minecraft.network.protocol.game.ClientboundSoundPacket(
++                                net.minecraft.sounds.SoundEvents.RESPAWN_ANCHOR_DEPLETE, net.minecraft.sounds.SoundSource.BLOCKS,
++                                ServerPlayer.this.getX(), ServerPlayer.this.getY(), ServerPlayer.this.getZ(),
++                                1.0F, 1.0F, ServerPlayer.this.level().getRandom().nextLong()
++                            )
++                        );
++                    }
++                    ServerPlayer.this.connection.restartClientLoadTimerAfterRespawn();
++                    // now the respawn logic is complete
++
++                    // last, call the function callback
++                    if (respawnComplete != null) {
++                        respawnComplete.accept(ServerPlayer.this);
++                    }
++                }
++            );
++        });
++
++        // find and modify respawn block state
++        if (respawnWorld == null || respawnConfig == null) {
++            // default to regular spawn
++            fudgeSpawnLocation(this.server.getLevel(Level.OVERWORLD), spawnPosComplete);
++        } else {
++            // load chunk for block
++            // give at least 1 radius of loaded chunks so that we do not sync load anything
++            int radiusBlocks = 16;
++            respawnWorld.moonrise$loadChunksAsync(respawnConfig.respawnData.pos(), radiusBlocks,
++                ca.spottedleaf.concurrentutil.util.Priority.HIGHER,
++                (chunks) -> {
++                    ServerPlayer.RespawnPosAngle spawnPos = ServerPlayer.findRespawnAndUseSpawnBlock(
++                        respawnWorld, respawnConfig, !alive
++                    ).orElse(null);
++                    if (spawnPos == null) {
++                        // no spawn
++                        ServerPlayer.this.connection.send(
++                            new ClientboundGameEventPacket(ClientboundGameEventPacket.NO_RESPAWN_BLOCK_AVAILABLE, 0.0F)
++                        );
++                        ServerPlayer.this.setRespawnPosition(
++                            null, false, com.destroystokyo.paper.event.player.PlayerSetSpawnEvent.Cause.PLAYER_RESPAWN
++                        );
++                        // default to regular spawn
++                        fudgeSpawnLocation(this.server.getLevel(Level.OVERWORLD), spawnPosComplete);
++                        return;
++                    }
++
++                    boolean isRespawnAnchor = respawnWorld.getBlockState(respawnConfig.respawnData.pos()).is(net.minecraft.world.level.block.Blocks.RESPAWN_ANCHOR);
++                    boolean isBed = respawnWorld.getBlockState(respawnConfig.respawnData.pos()).is(net.minecraft.tags.BlockTags.BEDS);
++                    usedRespawnAnchor[0] = !alive && isRespawnAnchor;
++
++                    // finished now, pass the location on
++                    spawnPosComplete.complete(
++                        io.papermc.paper.util.MCUtil.toLocation(respawnWorld, spawnPos.position(), spawnPos.yaw(), 0.0f)
++                    );
++                    return;
++                }
++            );
++        }
++    }
++
++    @Override
++    protected void teleportSyncSameRegion(Vec3 pos, Float yaw, Float pitch, Vec3 velocity) {
++        if (yaw != null) {
++            this.setYRot(yaw.floatValue());
++            this.setYHeadRot(yaw.floatValue());
++        }
++        if (pitch != null) {
++            this.setXRot(pitch.floatValue());
++        }
++        if (velocity != null) {
++            this.setDeltaMovement(velocity);
++        }
++        this.connection.internalTeleport(
++            new net.minecraft.world.entity.PositionMoveRotation(
++                pos, this.getDeltaMovement(), this.getYRot(), this.getXRot()
++            ),
++            java.util.Collections.emptySet()
++        );
++        this.connection.resetPosition();
++        this.setOldPosAndRot();
++        this.resetStoredPositions();
++    }
++
++    @Override
++    protected ServerPlayer transformForAsyncTeleport(ServerLevel destination, Vec3 pos, Float yaw, Float pitch, Vec3 velocity) {
++        // must be manually removed from connections
++        this.level().getCurrentWorldData().removeConnection(this);
++        this.level().removePlayerImmediately(this, Entity.RemovalReason.CHANGED_DIMENSION);
++
++        this.setServerLevel(destination);
++        this.transform(pos, yaw, pitch, velocity);
++
++        return this;
++    }
++
++    @Override
++    public void preChangeDimension() {
++        super.preChangeDimension();
++        this.stopUsingItem();
++    }
++
++    @Override
++    protected void placeSingleSync(ServerLevel originWorld, ServerLevel destination, EntityTreeNode treeNode, long teleportFlags) {
++        if (destination == originWorld && (teleportFlags & TELEPORT_FLAGS_PLAYER_RESPAWN) == 0L) {
++            this.unsetRemoved();
++            destination.addDuringTeleport(this);
++
++            // must be manually added to connections
++            this.level().getCurrentWorldData().addConnection(this);
++
++            // required to set up the pending teleport stuff to the client, and to actually update
++            // the player's position clientside
++            this.connection.internalTeleport(
++                new net.minecraft.world.entity.PositionMoveRotation(
++                    this.position(), this.getDeltaMovement(), this.getYRot(), this.getXRot()
++                ),
++                java.util.Collections.emptySet()
++            );
++            this.connection.resetPosition();
++
++            this.postChangeDimension();
++        } else {
++            // Modelled after PlayerList#respawn
++
++            // We avoid checking for disconnection here, which means we do not have to add/remove from
++            // the player list here. We can let this be properly handled by the connection handler
++
++            // pre-add logic
++            PlayerList playerlist = this.server.getPlayerList();
++            net.minecraft.world.level.storage.LevelData worlddata = destination.getLevelData();
++            if ((teleportFlags & TELEPORT_FLAGS_PLAYER_RESPAWN) == 0L) {
++                this.connection.restartClientLoadTimerAfterRespawn();
++            }
++            this.connection.send(
++                new ClientboundRespawnPacket(
++                    this.createCommonSpawnInfo(destination),
++                    (teleportFlags & TELEPORT_FLAGS_PLAYER_RESPAWN) == 0L ? (byte)1 : (byte)0
++                )
++            );
++            // don't bother with the chunk cache radius and simulation distance packets, they are handled
++            // by the chunk loader
++            this.setServerLevel(destination); // important that destination != null
++            // we can delay teleport until later, the player position is already set up at the target
++            this.setShiftKeyDown(false);
++
++            this.connection.send(new net.minecraft.network.protocol.game.ClientboundSetDefaultSpawnPositionPacket(
++                destination.getRespawnData()
++            ));
++            this.connection.send(new ClientboundChangeDifficultyPacket(
++                worlddata.getDifficulty(), worlddata.isDifficultyLocked()
++            ));
++            this.connection.send(new ClientboundSetExperiencePacket(
++                this.experienceProgress, this.totalExperience, this.experienceLevel
++            ));
++
++            playerlist.sendActivePlayerEffects(this);
++            this.sendPostEffects();
++            playerlist.sendLevelInfo(this, destination);
++            playerlist.sendPlayerPermissionLevel(this);
++
++            // regular world add logic
++            this.unsetRemoved();
++            destination.addDuringTeleport(this);
++
++            // must be manually added to connections
++            this.level().getCurrentWorldData().addConnection(this);
++
++            // required to set up the pending teleport stuff to the client, and to actually update
++            // the player's position clientside
++            this.connection.internalTeleport(
++                new net.minecraft.world.entity.PositionMoveRotation(
++                    this.position(), this.getDeltaMovement(), this.getYRot(), this.getXRot()
++                ),
++                java.util.Collections.emptySet()
++            );
++            this.connection.resetPosition();
++            this.stopUsingItem();
++
++            // delay callback until after post add logic
++
++            // post add logic
++
++            // "Added from changeDimension"
++            this.setHealth(this.getHealth());
++            playerlist.sendAllPlayerInfo(this);
++            this.onUpdateAbilities();
++            /*for (MobEffectInstance mobEffect : this.getActiveEffects()) {
++                this.connection.send(new ClientboundUpdateMobEffectPacket(this.getId(), mobEffect, false));
++            }*/ // handled by sendActivePlayerEffects
++
++            this.lastSentExp = -1;
++            this.lastSentHealth = -1.0F;
++            this.lastSentFood = -1;
++
++            this.triggerDimensionChangeTriggers(originWorld);
++
++            // finished
++
++            this.postChangeDimension();
++        }
++    }
++
++    @Override
++    public boolean endPortalLogicAsync(BlockPos portalPos) {
++        ca.spottedleaf.moonrise.common.util.TickThread.ensureTickThread(this, "Cannot portal entity async");
++
++        if (this.level().getTypeKey() == net.minecraft.world.level.dimension.LevelStem.END) {
++            if (!this.canPortalAsync(null, false)) {
++                return false;
++            }
++            this.wonGame = true;
++            // TODO is there a better solution to this that DOESN'T skip the credits?
++            this.seenCredits = true;
++            if (!this.seenCredits) {
++                this.connection.send(new ClientboundGameEventPacket(ClientboundGameEventPacket.WIN_GAME, 0.0F));
++            }
++            this.exitEndCredits();
++            return true;
++        } else {
++            return super.endPortalLogicAsync(portalPos);
++        }
++    }
++
++    @Override
++    protected void prePortalLogic(ServerLevel origin, ServerLevel destination, PortalType type) {
++        super.prePortalLogic(origin, destination, type);
++        if (origin.getTypeKey() == net.minecraft.world.level.dimension.LevelStem.OVERWORLD && destination.getTypeKey() == net.minecraft.world.level.dimension.LevelStem.NETHER) {
++            this.enteredNetherPosition = this.position();
++        }
++    }
++    // Folia end - region threading
+ 
+     @Override
+     public @Nullable ServerPlayer teleport(TeleportTransition transition) { // Paper - make non-final

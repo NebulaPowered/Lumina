@@ -1,12 +1,13 @@
 --- a/.checkstyle/ignored_directories.txt
 +++ b/.checkstyle/ignored_directories.txt
-@@ -221,3 +_,11 @@
+@@ -221,3 +_,12 @@
  paper-server/src/test/java/org/bukkit/support/provider/
  paper-server/src/test/java/org/bukkit/support/suite/
  paper-server/src/test/java/org/bukkit/support/test/
 +lumina-server/src/main/java/com/nebulapowered/lumina/
 +lumina-server/src/main/java/com/nebulapowered/lumina/configuration/
 +lumina-server/src/main/java/com/nebulapowered/lumina/threadedregions/
++lumina-server/src/main/java/com/nebulapowered/lumina/threadedregions/commands/
 +lumina-server/src/main/java/com/nebulapowered/lumina/threadedregions/scheduler/
 +lumina-server/src/main/java/com/nebulapowered/lumina/threadedregions/util/
 +lumina-server/src/main/java/com/nebulapowered/lumina/world/

@@ -1,0 +1,35 @@
+--- a/net/minecraft/world/entity/item/PrimedTnt.java
++++ b/net/minecraft/world/entity/item/PrimedTnt.java
+@@ -105,7 +_,7 @@
+     @Override
+     public void tick() {
+         if (this.level().paperConfig().fixes.maxTntPerTick > 0 && ++this.level().currentPrimedTnt > this.level().paperConfig().fixes.maxTntPerTick) { return; } // Paper - max TNT per tick
+-        this.handlePortal();
++        //this.handlePortal(); // Folia - region threading
+         this.applyGravity();
+         this.move(MoverType.SELF, this.getDeltaMovement());
+         this.applyEffectsFromBlocks();
+@@ -228,12 +_,20 @@
+     @Override
+     public @Nullable Entity teleport(final TeleportTransition transition) {
+         Entity newEntity = super.teleport(transition);
+-        if (newEntity instanceof PrimedTnt tnt) {
+-            tnt.setUsedPortal(true);
+-        }
++        // Folia - region threading - move to post change
+ 
+         return newEntity;
+     }
++
++    // Folia start - region threading
++    @Override
++    public void postChangeDimension() {
++        super.postChangeDimension();
++        if (this instanceof PrimedTnt primedTnt) {
++            primedTnt.setUsedPortal(true);
++        }
++    }
++    // Folia end - region threading
+ 
+     @Override
+     public final boolean hurtServer(final ServerLevel level, final DamageSource source, final float damage) {

@@ -1,0 +1,15 @@
+--- a/net/minecraft/world/level/EntityGetter.java
++++ b/net/minecraft/world/level/EntityGetter.java
+@@ -24,6 +_,12 @@
+         return this.getEntities(EntityTypeTest.forClass(baseClass), bb, selector);
+     }
+ 
++    // Folia start - region threading
++    default List<? extends Player> getLocalPlayers() {
++        return java.util.Collections.emptyList();
++    }
++    // Folia end - region threading
++
+     List<? extends Player> players();
+ 
+     default List<Entity> getEntities(final @Nullable Entity except, final AABB bb) {

@@ -6,11 +6,13 @@ import com.mojang.logging.LogUtils;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 @NullMarked
@@ -59,8 +61,37 @@ public final class WorldShutdownThread extends TickThread {
         }
     }
 
-    // FIXME: Lumina - Folia completes the pending teleports here (RegionShutdownThread#finishTeleportations), so that
-    //  entities that are between worlds are saved. Teleportation is not ported yet
+    private void finishTeleportations(final ServerLevel world) {
+        try {
+            this.shuttingDown = world;
+            final List<ServerLevel.PendingTeleport> pendingTeleports = world.removeAllRegionTeleports();
+            if (pendingTeleports.isEmpty()) {
+                return;
+            }
+            LOGGER.info("Completing " + pendingTeleports.size() + " pending teleports in world '" + world.getWorld().getName() + "'");
+            for (final ServerLevel.PendingTeleport pendingTeleport : pendingTeleports) {
+                LOGGER.info("Completing teleportation to target position " + pendingTeleport.to());
+
+                // first, add entities to entity chunk so that they will be saved
+                for (final Entity.EntityTreeNode node : pendingTeleport.rootVehicle().getFullTree()) {
+                    // assume that world and position are set to destination here
+                    node.root.setLevel(world); // in case the pending teleport is from a portal before it finds the exact destination
+                    world.moonrise$getEntityLookup().addEntityForShutdownTeleportComplete(node.root);
+                }
+
+                // then, rebuild the passenger tree so that when saving only the root vehicle will be written - and if
+                // there are any player passengers, that the later player saving will save the tree
+                pendingTeleport.rootVehicle().restore();
+
+                // now we are finished
+                LOGGER.info("Completed teleportation to target position " + pendingTeleport.to());
+            }
+        } catch (final Throwable thr) {
+            LOGGER.error("Failed to complete pending teleports", thr);
+        } finally {
+            this.shuttingDown = null;
+        }
+    }
 
     private void saveWorldChunks(final ServerLevel world) {
         try {
@@ -138,6 +169,12 @@ public final class WorldShutdownThread extends TickThread {
             this.haltChunkSystem(world);
         }
         LOGGER.info("Halted chunk systems");
+
+        LOGGER.info("Finishing pending teleports...");
+        for (final ServerLevel world : MinecraftServer.getServer().getAllLevels()) {
+            this.finishTeleportations(world);
+        }
+        LOGGER.info("Finished pending teleports");
 
         LOGGER.info("Saving all worlds");
         for (final ServerLevel world : MinecraftServer.getServer().getAllLevels()) {

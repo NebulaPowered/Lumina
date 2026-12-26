@@ -1,0 +1,37 @@
+--- a/net/minecraft/world/entity/Mob.java
++++ b/net/minecraft/world/entity/Mob.java
+@@ -1667,6 +_,20 @@
+         }
+     }
+ 
++    // Folia start - moved from removeAfterChangingDimensions()
++    @Override
++    protected void postRemoveAfterChangingDimensions() {
++        super.postRemoveAfterChangingDimensions();
++
++        for (EquipmentSlot slot : EquipmentSlot.VALUES) {
++            ItemStack itemStack = this.getItemBySlot(slot);
++            if (!itemStack.isEmpty()) {
++                itemStack.setCount(0);
++            }
++        }
++    }
++    // Folia end - moved from removeAfterChangingDimensions()
++
+     @VisibleForTesting
+     public void removeFreeWill() {
+         this.removeAllGoals(goal -> true);
+@@ -1687,12 +_,7 @@
+     protected void removeAfterChangingDimensions() {
+         super.removeAfterChangingDimensions();
+ 
+-        for (EquipmentSlot slot : EquipmentSlot.VALUES) {
+-            ItemStack itemStack = this.getItemBySlot(slot);
+-            if (!itemStack.isEmpty()) {
+-                itemStack.setCount(0);
+-            }
+-        }
++        // Folia - move to postRemoveAfterChangingDimensions()
+     }
+ 
+     @Override

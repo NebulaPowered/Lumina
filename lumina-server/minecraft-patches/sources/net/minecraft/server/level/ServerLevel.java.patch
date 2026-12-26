@@ -54,6 +54,82 @@
              Profiler.get().pop();
          }
      }
+@@ -1410,7 +_,16 @@
+         final boolean isActive = io.papermc.paper.entity.activation.ActivationRange.checkIfActive(entity); // Paper - EAR 2
+         if (isActive) { // Paper - EAR 2
+         entity.tick();
+-        entity.postTick(); // CraftBukkit
++        // Folia start - region threading
++        if (!ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(entity)) {
++            // removed from region while ticking
++            return;
++        }
++        if (entity.handlePortal()) {
++            // portalled
++            return;
++        }
++        // Folia end - region threading
+         } else {entity.inactiveTick();} // Paper - EAR 2
+         profiler.pop();
+ 
+@@ -1437,7 +_,16 @@
+             // Paper start - EAR 2
+             if (isActive) {
+             entity.rideTick();
+-            entity.postTick(); // CraftBukkit
++            // Folia start - region threading
++            if (!ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(entity)) {
++                // removed from region while ticking
++                return;
++            }
++            if (entity.handlePortal()) {
++                // portalled
++                return;
++            }
++            // Folia end - region threading
+             } else {
+                 entity.setDeltaMovement(Vec3.ZERO);
+                 entity.inactiveTick();
+@@ -1598,6 +_,39 @@
+         // CraftBukkit end
+     }
+ 
++    // Folia start - region threading
++    public static final record PendingTeleport(Entity.EntityTreeNode rootVehicle, Vec3 to) {}
++    private final it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet<PendingTeleport> pendingTeleports = new it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet<>();
++
++    public void pushPendingTeleport(final PendingTeleport teleport) {
++        synchronized (this.pendingTeleports) {
++            this.pendingTeleports.add(teleport);
++        }
++    }
++
++    public boolean removePendingTeleport(final PendingTeleport teleport) {
++        synchronized (this.pendingTeleports) {
++            return this.pendingTeleports.remove(teleport);
++        }
++    }
++
++    public List<PendingTeleport> removeAllRegionTeleports() {
++        final List<PendingTeleport> ret = new ArrayList<>();
++
++        synchronized (this.pendingTeleports) {
++            for (final java.util.Iterator<net.minecraft.server.level.ServerLevel.PendingTeleport> iterator = this.pendingTeleports.iterator(); iterator.hasNext(); ) {
++                final PendingTeleport pendingTeleport = iterator.next();
++                if (ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(this, pendingTeleport.to())) {
++                    ret.add(pendingTeleport);
++                    iterator.remove();
++                }
++            }
++        }
++
++        return ret;
++    }
++    // Folia end - region threading
++
+     public void addDuringTeleport(final Entity entity) {
+         // CraftBukkit start
+         // SPIGOT-6415: Don't call spawn event for entities which travel trough worlds,
 @@ -2080,12 +_,12 @@
  
      @Override

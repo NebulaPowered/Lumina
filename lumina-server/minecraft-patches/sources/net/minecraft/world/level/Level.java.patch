@@ -1,6 +1,6 @@
 --- a/net/minecraft/world/level/Level.java
 +++ b/net/minecraft/world/level/Level.java
-@@ -118,6 +_,22 @@
+@@ -118,6 +_,27 @@
          .build();
      public final List<TickingBlockEntity> blockEntityTickers = new ArrayList<>();
      protected final CollectingNeighborUpdater neighborUpdater;
@@ -18,6 +18,11 @@
 +            throw new IllegalStateException("World mismatch: expected " + this.getWorld().getName() + " but got " + world.getWorld().getName());
 +        }
 +        return ret;
++    }
++
++    @Override
++    public List<net.minecraft.server.level.ServerPlayer> getLocalPlayers() {
++        return this.getCurrentWorldData().getLocalPlayers();
 +    }
 +    // Folia end - region ticking
      private final List<TickingBlockEntity> pendingBlockEntityTickers = new ArrayList<>();
@@ -39,6 +44,36 @@
          // CraftBukkit start - tree generation
          if (this.captureTreeGeneration) {
              // Paper start - Protect Bedrock and End Portal/Frames from being destroyed
+@@ -1295,6 +_,29 @@
+         return this.getChunkSource().getLightEngine();
+     }
+ 
++    // Folia start - region threading
++    @Nullable
++    public BlockState getBlockStateFromEmptyChunkIfLoaded(BlockPos pos) {
++        net.minecraft.server.level.ServerChunkCache chunkProvider = (net.minecraft.server.level.ServerChunkCache)this.getChunkSource();
++        ChunkAccess chunk = chunkProvider.getChunkAtImmediately(pos.getX() >> 4, pos.getZ() >> 4);
++        if (chunk != null) {
++            return chunk.getBlockState(pos);
++        }
++        return null;
++    }
++
++    @Nullable
++    public BlockState getBlockStateFromEmptyChunk(BlockPos pos) {
++        net.minecraft.server.level.ServerChunkCache chunkProvider = (net.minecraft.server.level.ServerChunkCache)this.getChunkSource();
++        ChunkAccess chunk = chunkProvider.getChunkAtImmediately(pos.getX() >> 4, pos.getZ() >> 4);
++        if (chunk != null) {
++            return chunk.getBlockState(pos);
++        }
++        chunk = chunkProvider.getChunk(pos.getX() >> 4, pos.getZ() >> 4, ChunkStatus.EMPTY, true);
++        return chunk.getBlockState(pos);
++    }
++    // Folia end - region threading
++
+     @Override
+     public BlockState getBlockState(final BlockPos pos) {
+         // CraftBukkit start - tree generation
 @@ -1778,6 +_,7 @@
  
      @Override
