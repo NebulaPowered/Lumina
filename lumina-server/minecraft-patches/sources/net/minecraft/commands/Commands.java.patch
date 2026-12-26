@@ -1,0 +1,134 @@
+--- a/net/minecraft/commands/Commands.java
++++ b/net/minecraft/commands/Commands.java
+@@ -181,16 +_,16 @@
+         AdvancementCommands.register(dispatcher);
+         AttributeCommand.register(dispatcher);
+         ExecuteCommand.register(dispatcher);
+-        BossBarCommands.register(dispatcher);
++        //BossBarCommands.register(dispatcher); // Folia - region threading - TODO
+         ClearInventoryCommands.register(dispatcher);
+-        CloneCommands.register(dispatcher);
+-        ComputeCommand.register(dispatcher);
++        //CloneCommands.register(dispatcher); // Folia - region threading - TODO
++        //ComputeCommand.register(dispatcher); // Folia - region threading - TODO
+         DamageCommand.register(dispatcher);
+-        DataCommands.register(dispatcher);
+-        DataPackCommand.register(dispatcher);
+-        DebugCommand.register(dispatcher);
++        //DataCommands.register(dispatcher); // Folia - region threading - TODO
++        //DataPackCommand.register(dispatcher); // Folia - region threading - TODO
++        //DebugCommand.register(dispatcher); // Folia - region threading - TODO
+         DefaultGameModeCommands.register(dispatcher);
+-        DialogCommand.register(dispatcher);
++        //DialogCommand.register(dispatcher); // Folia - region threading - TODO
+         DifficultyCommand.register(dispatcher);
+         EffectCommands.register(dispatcher);
+         EmoteCommands.register(dispatcher);
+@@ -203,17 +_,17 @@
+         FillCommand.register(dispatcher);
+         FillBiomeCommand.register(dispatcher);
+         ForceLoadCommand.register(dispatcher);
+-        FunctionCommand.register(dispatcher);
++        //FunctionCommand.register(dispatcher); // Folia - region threading - TODO
+         GameModeCommand.register(dispatcher);
+         GameRuleCommand.register(dispatcher, context);
+         GiveCommand.register(dispatcher);
+         HelpCommand.register(dispatcher);
+-        ItemCommands.register(dispatcher);
++        //ItemCommands.register(dispatcher); // Folia - region threading - TODO later
+         KickCommand.register(dispatcher);
+         KillCommand.register(dispatcher);
+         ListPlayersCommand.register(dispatcher);
+         LocateCommand.register(dispatcher);
+-        LootCommand.register(dispatcher);
++        //LootCommand.register(dispatcher); // Folia - region threading - TODO later
+         MsgCommand.register(dispatcher);
+         SwingCommand.register(dispatcher);
+         ParticleCommand.register(dispatcher);
+@@ -221,36 +_,36 @@
+         PlaySoundCommand.register(dispatcher);
+         PostEffectCommand.register(dispatcher);
+         RandomCommand.register(dispatcher);
+-        ReloadCommand.register(dispatcher);
++        //ReloadCommand.register(dispatcher); // Folia - region threading
+         RecipeCommand.register(dispatcher);
+         FetchProfileCommand.register(dispatcher);
+-        ReturnCommand.register(dispatcher);
++        //ReturnCommand.register(dispatcher); // Folia - region threading
+         RideCommand.register(dispatcher);
+         RotateCommand.register(dispatcher);
+         SayCommand.register(dispatcher);
+-        ScheduleCommand.register(dispatcher);
+-        ScoreboardCommand.register(dispatcher);
++        //ScheduleCommand.register(dispatcher); // Folia - region threading
++        //ScoreboardCommand.register(dispatcher); // Folia - region threading
+         SeedCommand.register(dispatcher, commandSelection != Commands.CommandSelection.INTEGRATED);
+         VersionCommand.register(dispatcher, commandSelection != Commands.CommandSelection.INTEGRATED);
+         SetBlockCommand.register(dispatcher);
+         SetSpawnCommand.register(dispatcher);
+         SetWorldSpawnCommand.register(dispatcher);
+-        SpectateCommand.register(dispatcher);
+-        SpreadPlayersCommand.register(dispatcher);
++        //SpectateCommand.register(dispatcher); // Folia - region threading - TODO later
++        //SpreadPlayersCommand.register(dispatcher); // Folia - region threading - TODO later
+         StopSoundCommand.register(dispatcher);
+         StopwatchCommand.register(dispatcher);
+         SummonCommand.register(dispatcher);
+-        TagCommand.register(dispatcher);
+-        TeamCommand.register(dispatcher);
+-        TeamMsgCommand.register(dispatcher);
++        //TagCommand.register(dispatcher); // Folia - region threading - TODO later
++        //TeamCommand.register(dispatcher); // Folia - region threading - TODO later
++        //TeamMsgCommand.register(dispatcher); // Folia - region threading - TODO later
+         TeleportCommand.register(dispatcher);
+         TellRawCommand.register(dispatcher);
+-        TestCommand.register(dispatcher);
+-        TickCommand.register(dispatcher);
++        //TestCommand.register(dispatcher); // Folia - region threading
++        //TickCommand.register(dispatcher); // Folia - region threading - TODO later
+         TimeCommand.register(dispatcher);
+         TitleCommand.register(dispatcher);
+-        TriggerCommand.register(dispatcher);
+-        WaypointCommand.register(dispatcher);
++        //TriggerCommand.register(dispatcher); // Folia - region threading - TODO later
++        //WaypointCommand.register(dispatcher); // Folia - region threading - TODO later
+         WeatherCommand.register(dispatcher);
+         WorldBorderCommand.register(dispatcher);
+         if (JvmProfiler.INSTANCE.isAvailable()) {
+@@ -281,8 +_,8 @@
+             OpCommand.register(dispatcher);
+             PardonCommand.register(dispatcher);
+             PardonIpCommand.register(dispatcher);
+-            PerfCommand.register(dispatcher);
+-            SaveAllCommand.register(dispatcher);
++            //PerfCommand.register(dispatcher); // Folia - region threading - TODO later
++            //SaveAllCommand.register(dispatcher); // Folia - region threading - TODO later
+             SaveOffCommand.register(dispatcher);
+             SaveOnCommand.register(dispatcher);
+             SetPlayerIdleTimeoutCommand.register(dispatcher);
+@@ -483,9 +_,10 @@
+ 
+             new com.destroystokyo.paper.event.brigadier.AsyncPlayerSendCommandsEvent<>(player.getBukkitEntity(), usableCommandRoot, false).callEvent(); // Paper - Brigadier API
+ 
+-            net.minecraft.server.MinecraftServer.getServer().execute(() -> {
+-                new com.destroystokyo.paper.event.brigadier.AsyncPlayerSendCommandsEvent<>(player.getBukkitEntity(), usableCommandRoot, true).callEvent(); // Paper - Brigadier API
+-                org.bukkit.event.player.PlayerCommandSendEvent event = new org.bukkit.event.player.PlayerCommandSendEvent(player.getBukkitEntity(), new java.util.LinkedHashSet<>(bukkit));
++            // Folia start - region threading
++            player.getBukkitEntity().taskScheduler.schedule((ServerPlayer updatedPlayer) -> {
++                new com.destroystokyo.paper.event.brigadier.AsyncPlayerSendCommandsEvent<>(updatedPlayer.getBukkitEntity(), usableCommandRoot, true).callEvent(); // Paper - Brigadier API
++                org.bukkit.event.player.PlayerCommandSendEvent event = new org.bukkit.event.player.PlayerCommandSendEvent(updatedPlayer.getBukkitEntity(), new java.util.LinkedHashSet<>(bukkit));
+                 event.getPlayer().getServer().getPluginManager().callEvent(event);
+ 
+                 // Remove labels that were removed during the event
+@@ -495,8 +_,9 @@
+                     }
+                 }
+ 
+-                player.connection.send(new net.minecraft.network.protocol.game.ClientboundCommandsPacket(usableCommandRoot, SuggestionBox.COMMAND_NODE_INSPECTOR));
+-            });
++                updatedPlayer.connection.send(new net.minecraft.network.protocol.game.ClientboundCommandsPacket(usableCommandRoot, SuggestionBox.COMMAND_NODE_INSPECTOR));
++            }, null, 1L);
++            // Folia end - region threading
+         });
+         // Paper end - Perf: Async command map building
+     }

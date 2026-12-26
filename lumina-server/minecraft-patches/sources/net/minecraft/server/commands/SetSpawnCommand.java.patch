@@ -1,0 +1,15 @@
+--- a/net/minecraft/server/commands/SetSpawnCommand.java
++++ b/net/minecraft/server/commands/SetSpawnCommand.java
+@@ -104,7 +_,11 @@
+ 
+         for (ServerPlayer target : targets) {
+             // Paper start - Add PlayerSetSpawnEvent
+-            if (target.setRespawnPosition(respawnConfig, false, com.destroystokyo.paper.event.player.PlayerSetSpawnEvent.Cause.COMMAND)) {
++            // Folia start - region threading
++            target.getBukkitEntity().taskScheduler.scheduleOrExecute((ServerPlayer newTarget) -> {
++                newTarget.setRespawnPosition(respawnConfig, false, com.destroystokyo.paper.event.player.PlayerSetSpawnEvent.Cause.COMMAND);
++            });
++            if (true) { // Folia end - region threading
+                 tracker.track(target);
+             }
+             // Paper end - Add PlayerSetSpawnEvent

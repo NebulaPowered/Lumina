@@ -1,0 +1,11 @@
+--- a/net/minecraft/server/network/ServerCommandSuggestionsProvider.java
++++ b/net/minecraft/server/network/ServerCommandSuggestionsProvider.java
+@@ -78,7 +_,7 @@
+ 
+     private void trySchedule() {
+         if (this.hasBudget) {
+-            this.player.level().getServer().execute(this::tryProcessRequest);
++            this.player.getBukkitEntity().taskScheduler.schedule((ServerPlayer player) -> this.tryProcessRequest(), null, 1L); // Folia - region threading
+         }
+     }
+ 

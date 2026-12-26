@@ -1,0 +1,12 @@
+--- a/src/main/java/io/papermc/paper/command/subcommands/ReloadCommand.java
++++ b/src/main/java/io/papermc/paper/command/subcommands/ReloadCommand.java
+@@ -15,7 +_,9 @@
+ public final class ReloadCommand implements PaperSubcommand {
+     @Override
+     public boolean execute(final CommandSender sender, final String subCommand, final String[] args) {
++        com.nebulapowered.lumina.threadedregions.RegionizedServer.getInstance().addTask(() -> { // Folia - region threading
+         this.doReload(sender);
++        }); // Folia - region threading
+         return true;
+     }
+ 

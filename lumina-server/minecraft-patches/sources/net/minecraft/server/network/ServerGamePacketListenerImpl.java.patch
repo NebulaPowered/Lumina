@@ -18,6 +18,15 @@
      private void removePlayerFromWorld(final @Nullable DisconnectionDetails details) {
          // Paper end - Fix kick event leave message not being sent
          this.chatMessageChain.close();
+@@ -2615,7 +_,7 @@
+             this.player.resetLastActionTime();
+             // CraftBukkit start
+             if (sync) {
+-                this.server.execute(chatHandler);
++                this.player.getBukkitEntity().taskScheduler.schedule((ServerPlayer player) -> chatHandler.run(), null, 1L); // Folia - region threading
+             } else {
+                 chatHandler.run();
+             }
 @@ -2902,8 +_,25 @@
      // Spigot end
  

@@ -1,0 +1,168 @@
+--- a/net/minecraft/server/commands/TimeCommand.java
++++ b/net/minecraft/server/commands/TimeCommand.java
+@@ -129,6 +_,12 @@
+             );
+     }
+ 
++    // Folia start - region threading
++    private static void sendMessage(CommandSourceStack src, CommandSyntaxException ex) {
++        src.sendFailure((Component)ex.getRawMessage());
++    }
++    // Folia end - region threading
++
+     private static SuggestionProvider<CommandSourceStack> suggestTimeMarker(final TimeCommand.ClockGetter clockGetter) {
+         return SuggestionProviders.serverOnly((server, context, builder) -> {
+             Holder<WorldClock> clock = clockGetter.getClockForSuggestions(context);
+@@ -158,9 +_,11 @@
+ 
+     private static int queryTime(final CommandSourceStack source, final Holder<WorldClock> clock) {
+         ServerClockManager clockManager = source.getLevel().clockManager(); // Paper - per-world time
++        com.nebulapowered.lumina.threadedregions.RegionizedServer.getInstance().addTask(() -> { // Folia - region threading
+         long totalTicks = clockManager.getInstance(clock).totalTicks();
+         source.sendSuccess(() -> Component.translatable("commands.time.query.absolute", clock.getRegisteredName(), totalTicks), false);
+-        return wrapTime(totalTicks);
++        }); // Folia - region threading
++        return 0; // Folia - region threading
+     }
+ 
+     private static int queryTimelineTicks(final CommandSourceStack source, final Holder<WorldClock> clock, final Holder<Timeline> timeline) throws CommandSyntaxException {
+@@ -169,9 +_,11 @@
+         }
+ 
+         ServerClockManager clockManager = source.getLevel().clockManager(); // Paper - per-world time
++        com.nebulapowered.lumina.threadedregions.RegionizedServer.getInstance().addTask(() -> { // Folia - region threading
+         long currentTicks = timeline.value().getCurrentTicks(clockManager);
+         source.sendSuccess(() -> Component.translatable("commands.time.query.timeline", timeline.getRegisteredName(), currentTicks), false);
+-        return wrapTime(currentTicks);
++        }); // Folia - region threading
++        return 0; // Folia - region threading
+     }
+ 
+     private static int queryTimelineRepetitions(final CommandSourceStack source, final Holder<WorldClock> clock, final Holder<Timeline> timeline) throws CommandSyntaxException {
+@@ -180,12 +_,18 @@
+         }
+ 
+         ServerClockManager clockManager = source.getLevel().clockManager(); // Paper - per-world time
++        com.nebulapowered.lumina.threadedregions.RegionizedServer.getInstance().addTask(() -> { // Folia - region threading
+         long repetitions = timeline.value().getPeriodCount(clockManager);
+         source.sendSuccess(() -> Component.translatable("commands.time.query.timeline.repetitions", timeline.getRegisteredName(), repetitions), false);
+-        return wrapTime(repetitions);
++        }); // Folia - region threading
++        return 0; // Folia - region threading
+     }
+ 
+     private static int setTotalTicks(final CommandSourceStack source, final Holder<WorldClock> clock, final int totalTicks) throws CommandSyntaxException {
++        // Folia start - region threading
++        com.nebulapowered.lumina.threadedregions.RegionizedServer.getInstance().addTask(() -> {
++            try {
++                // Folia end - region threading
+         // Paper start - per-world time
+         ServerClockManager clockManager = source.getLevel().clockManager();
+         long currentTotalTicks = clockManager.getInstance(clock).totalTicks();
+@@ -203,13 +_,21 @@
+ 
+         if (!cancelled) clockManager.setTotalTicks(clock, newTotalTicks);
+         source.sendSuccess(() -> Component.translatable("commands.time.set.absolute", clock.getRegisteredName(), newTotalTicks), true);
+-        return wrapTime(newTotalTicks);
++        return; // Folia - region threading
+         // Paper end - per-world time
++        // Folia start - region threading
++            } catch (CommandSyntaxException ex) {
++                sendMessage(source, ex);
++            }
++        });
++        return 0;
++        // Folia end - region threading
+     }
+ 
+     private static int addTime(final CommandSourceStack source, final Holder<WorldClock> clock, final int time) {
+         // Paper start - per-world time
+         ServerClockManager clockManager = source.getLevel().clockManager();
++        com.nebulapowered.lumina.threadedregions.RegionizedServer.getInstance().addTask(() -> { // Folia - region threading
+         org.bukkit.event.world.ClockTimeSkipEvent event = org.bukkit.craftbukkit.event.CraftEventFactory.createTimeSkipEvent(source, clock, time);
+         if (event.callEvent()) {
+             clockManager.addTicks(clock, event.getSkipAmount());
+@@ -217,10 +_,15 @@
+         // Paper end - per-world time
+         long totalTicks = clockManager.getInstance(clock).totalTicks();
+         source.sendSuccess(() -> Component.translatable("commands.time.set.absolute", clock.getRegisteredName(), totalTicks), true);
+-        return wrapTime(totalTicks);
++        }); // Folia - region threading
++        return 0; // Folia - region threading
+     }
+ 
+     private static int setTimeToTimeMarker(final CommandSourceStack source, final Holder<WorldClock> clock, final ResourceKey<ClockTimeMarker> timeMarkerId) throws CommandSyntaxException {
++        // Folia start - region threading
++        com.nebulapowered.lumina.threadedregions.RegionizedServer.getInstance().addTask(() -> {
++            try {
++                // Folia end - region threading
+         ServerClockManager clockManager = source.getLevel().clockManager(); // Paper - per-world time
+         ServerClockManager.MoveResult moveResult = moveToTimeMarker(clock, timeMarkerId, clockManager, source); // Paper - time skip event
+         String clockName = clock.getRegisteredName();
+@@ -233,8 +_,15 @@
+             case MOVED:
+                 source.sendSuccess(() -> Component.translatable("commands.time.set.time_marker", clockName, timeMarkerName), true);
+             default:
+-                return wrapTime(clockManager.getInstance(clock).totalTicks());
++                return; // Folia - region threading
+         }
++        // Folia start - region threading
++            } catch (CommandSyntaxException ex) {
++                sendMessage(source, ex);
++            }
++        });
++        return 0;
++        // Folia end - region threading
+     }
+ 
+     // Paper start - time skip event
+@@ -252,6 +_,10 @@
+     // Paper end - time skip event
+ 
+     private static int setPaused(final CommandSourceStack source, final Holder<WorldClock> clock, final boolean paused) throws CommandSyntaxException {
++        // Folia start - region threading
++        com.nebulapowered.lumina.threadedregions.RegionizedServer.getInstance().addTask(() -> {
++            try {
++                // Folia end - region threading
+         ServerClockManager clockManager = source.getLevel().clockManager(); // Paper - per-world time
+         String clockName = clock.getRegisteredName();
+         if (clockManager.getInstance(clock).isPaused() == paused) {
+@@ -263,11 +_,22 @@
+         } else {
+             clockManager.setPaused(clock, paused);
+             source.sendSuccess(() -> Component.translatable(paused ? "commands.time.pause" : "commands.time.resume", clockName), true);
+-            return Command.SINGLE_SUCCESS;
++            return; // Folia - region threading
+         }
++        // Folia start - region threading
++            } catch (CommandSyntaxException ex) {
++                sendMessage(source, ex);
++            }
++        });
++        return Command.SINGLE_SUCCESS;
++        // Folia end - region threading
+     }
+ 
+     private static int setRate(final CommandSourceStack source, final Holder<WorldClock> clock, final float rate) throws CommandSyntaxException {
++        // Folia start - region threading
++        com.nebulapowered.lumina.threadedregions.RegionizedServer.getInstance().addTask(() -> {
++            try {
++                // Folia end - region threading
+         ServerClockManager clockManager = source.getLevel().clockManager(); // Paper - per-world time
+         if (clockManager.getInstance(clock).rate() == rate) {
+             throw ERROR_ALREADY_SAME_RATE.create(clock.getRegisteredName(), rate);
+@@ -275,7 +_,14 @@
+ 
+         clockManager.setRate(clock, rate);
+         source.sendSuccess(() -> Component.translatable("commands.time.rate", clock.getRegisteredName(), rate), true);
++        return; // Folia - region threading
++        // Folia start - region threading
++            } catch (CommandSyntaxException ex) {
++                sendMessage(source, ex);
++            }
++        });
+         return Command.SINGLE_SUCCESS;
++        // Folia end - region threading
+     }
+ 
+     private static int wrapTime(final long ticks) {

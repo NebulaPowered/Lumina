@@ -9,3 +9,57 @@
      private final io.papermc.paper.threadedregions.scheduler.FoliaAsyncScheduler asyncScheduler = new io.papermc.paper.threadedregions.scheduler.FoliaAsyncScheduler();
      private final io.papermc.paper.threadedregions.scheduler.FoliaGlobalRegionScheduler globalRegionScheduler = new io.papermc.paper.threadedregions.scheduler.FoliaGlobalRegionScheduler();
  
+@@ -370,7 +_,7 @@
+ 
+     @Override
+     public final boolean isGlobalTickThread() {
+-        return ca.spottedleaf.moonrise.common.util.TickThread.isTickThread();
++        return com.nebulapowered.lumina.threadedregions.RegionizedServer.isGlobalTickThread(); // Folia - region threading API
+     }
+     // Paper end - Folia reagion threading API
+ 
+@@ -843,11 +_,44 @@
+         return this.playerList;
+     }
+ 
++    // Folia start - region threading
++    public void dispatchCmdAsync(CommandSender sender, String commandLine) {
++        if ((sender instanceof Entity entity)) {
++            ((org.bukkit.craftbukkit.entity.CraftEntity)entity).taskScheduler.schedule(
++                (nmsEntity) -> {
++                    CraftServer.this.dispatchCommand(nmsEntity.getBukkitEntity(), commandLine);
++                },
++                null,
++                1L
++            );
++        } else if (sender instanceof ConsoleCommandSender || sender instanceof io.papermc.paper.commands.FeedbackForwardingSender) {
++            com.nebulapowered.lumina.threadedregions.RegionizedServer.getInstance().addTask(() -> {
++                CraftServer.this.dispatchCommand(sender, commandLine);
++            });
++        } else {
++            // huh?
++            throw new UnsupportedOperationException("Dispatching command for " + sender);
++        }
++    }
++    // Folia end - region threading
++
+     @Override
+     public boolean dispatchCommand(CommandSender rawSender, String commandLine) {
+         Preconditions.checkArgument(rawSender != null, "sender cannot be null");
+         Preconditions.checkArgument(commandLine != null, "commandLine cannot be null");
+         org.spigotmc.AsyncCatcher.catchOp("Command Dispatched Async: " + commandLine); // Spigot // Paper - Include command in error message
++        // Folia start - region threading
++        if ((rawSender instanceof Entity entity)) {
++            ca.spottedleaf.moonrise.common.util.TickThread.ensureTickThread(((org.bukkit.craftbukkit.entity.CraftEntity)entity).getHandle(), "Dispatching command async");
++        } else if (rawSender instanceof ConsoleCommandSender || rawSender instanceof net.minecraft.server.rcon.RconConsoleSource
++                || rawSender instanceof org.bukkit.craftbukkit.command.CraftRemoteConsoleCommandSender
++                || rawSender instanceof io.papermc.paper.commands.FeedbackForwardingSender) {
++            com.nebulapowered.lumina.threadedregions.RegionizedServer.ensureGlobalTickThread("Dispatching command async");
++        } else {
++            // huh?
++            throw new UnsupportedOperationException("Dispatching command for " + rawSender);
++        }
++        // Folia end - region threading
+         CommandSourceStack sourceStack = VanillaCommandWrapper.getListener(rawSender);
+ 
+         String command = StringUtils.normalizeSpace(commandLine.trim());

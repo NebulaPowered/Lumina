@@ -1,0 +1,65 @@
+--- a/net/minecraft/server/commands/EffectCommands.java
++++ b/net/minecraft/server/commands/EffectCommands.java
+@@ -186,12 +_,16 @@
+         CommandResponseTracker<Entity> tracker = CommandResponseTracker.create();
+ 
+         for (Entity entity : entities) {
+-            int addedEffects = 0;
++            // Folia start - region threading
+             if (entity instanceof LivingEntity livingEntity) {
+-                addedEffects = addEffects(effects, livingEntity, source.getEntity(), seconds, amplifier, particles);
++                entity.getBukkitEntity().taskScheduler.scheduleOrExecute((LivingEntity newEntity) -> {
++                    addEffects(effects, newEntity, source.getEntity(), seconds, amplifier, particles);
++                });
++                tracker.track(entity);
++            } else {
++                tracker.track(entity, 0);
+             }
+-
+-            tracker.track(entity, addedEffects);
++            // Folia end - region threading
+         }
+ 
+         if (tracker.totalValue() == 0) {
+@@ -238,12 +_,16 @@
+         CommandResponseTracker<Entity> tracker = CommandResponseTracker.create();
+ 
+         for (Entity entity : entities) {
+-            boolean allRemoved = false;
++            // Folia start - region threading
+             if (entity instanceof LivingEntity livingEntity) {
+-                allRemoved = livingEntity.removeAllEffects(org.bukkit.event.entity.EntityPotionEffectEvent.Cause.COMMAND); // CraftBukkit
++                entity.getBukkitEntity().taskScheduler.scheduleOrExecute((LivingEntity newEntity) -> {
++                    newEntity.removeAllEffects(org.bukkit.event.entity.EntityPotionEffectEvent.Cause.COMMAND);
++                });
++                tracker.track(entity);
++            } else {
++                tracker.track(entity, false);
+             }
+-
+-            tracker.track(entity, allRemoved);
++            // Folia end - region threading
+         }
+ 
+         return tracker.sendFeedback(source, true, RESPONSE_CLEAR_ALL);
+@@ -261,12 +_,16 @@
+         CommandResponseTracker<Entity> tracker = CommandResponseTracker.create();
+ 
+         for (Entity entity : entities) {
+-            int removedEffects = 0;
++            // Folia start - region threading
+             if (entity instanceof LivingEntity livingEntity) {
+-                removedEffects = removeEffects(effects, livingEntity);
++                entity.getBukkitEntity().taskScheduler.scheduleOrExecute((LivingEntity newEntity) -> {
++                    removeEffects(effects, newEntity);
++                });
++                tracker.track(entity);
++            } else {
++                tracker.track(entity, 0);
+             }
+-
+-            tracker.track(entity, removedEffects);
++            // Folia end - region threading
+         }
+ 
+         if (tracker.totalValue() == 0) {
