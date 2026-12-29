@@ -53,7 +53,7 @@
      }
  
      public void teleportToPortalDestination(final ServerLevel level, final TeleportTransition teleportTransition) {
-@@ -4211,6 +_,786 @@
+@@ -4211,6 +_,777 @@
          this.portalProcess = oldEntity.portalProcess;
      }
  
@@ -396,13 +396,21 @@
 +
 +        return this.teleportAsync(
 +            teleportTarget.newLevel(), move.position(), Float.valueOf(move.yRot()), Float.valueOf(move.xRot()), move.deltaMovement(),
-+            teleportTarget.cause(), teleportFlags, teleportComplete
++            teleportTarget.cause(), teleportFlags, teleportComplete, teleportTarget // Lumina - sync same-world teleport
 +        );
 +    }
 +
 +    public final boolean teleportAsync(ServerLevel destination, Vec3 pos, Float yaw, Float pitch, Vec3 velocity,
 +                                       org.bukkit.event.player.PlayerTeleportEvent.TeleportCause cause, long teleportFlags,
 +                                       java.util.function.Consumer<Entity> teleportComplete) {
++        // Lumina start - sync same-world teleport
++        return this.teleportAsync(destination, pos, yaw, pitch, velocity, cause, teleportFlags, teleportComplete, null);
++    }
++
++    private boolean teleportAsync(ServerLevel destination, Vec3 pos, Float yaw, Float pitch, Vec3 velocity,
++                                  org.bukkit.event.player.PlayerTeleportEvent.TeleportCause cause, long teleportFlags,
++                                  java.util.function.Consumer<Entity> teleportComplete, @Nullable TeleportTransition sameWorldTransition) {
++        // Lumina end - sync same-world teleport
 +        ca.spottedleaf.moonrise.common.util.TickThread.ensureTickThread(this, "Cannot teleport entity async");
 +
 +        if (!ServerLevel.isInSpawnableBounds(new BlockPos(ca.spottedleaf.moonrise.common.util.CoordinateUtils.getBlockX(pos), ca.spottedleaf.moonrise.common.util.CoordinateUtils.getBlockY(pos), ca.spottedleaf.moonrise.common.util.CoordinateUtils.getBlockZ(pos)))) {
@@ -440,37 +448,20 @@
 +        if (destination == this.level()
 +                && ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(destination, ca.spottedleaf.moonrise.common.util.CoordinateUtils.getChunkX(pos), ca.spottedleaf.moonrise.common.util.CoordinateUtils.getChunkZ(pos), 8)
 +                /*&& (((teleportFlags & TELEPORT_FLAG_LOAD_CHUNK) == 0L) || destination.areChunksLoadedForMove(this.getBoundingBoxAt(pos.x, pos.y, pos.z)))*/) { // Lumina - the world is the region: same-world teleports are always sync, as vanilla
-+            boolean hasPassengers = !this.passengers.isEmpty();
-+            EntityTreeNode passengerTree = this.detachPassengers();
-+
-+            if (hasPassengers) {
-+                // Note: The client does not accept position updates for controlled entities. So, we must
-+                // perform a lot of tracker updates here to make it all work out.
-+
-+                // first, clear the tracker
-+                passengerTree.clearTracker();
++            // Lumina start - sync same-world teleport
++            if (sameWorldTransition == null) {
++                sameWorldTransition = new TeleportTransition(
++                    destination, pos, velocity == null ? this.getDeltaMovement() : velocity,
++                    yaw == null ? this.getYRot() : yaw.floatValue(), pitch == null ? this.getXRot() : pitch.floatValue(),
++                    TeleportTransition.DO_NOTHING
++                );
 +            }
-+
-+            for (EntityTreeNode entity : passengerTree.getFullTree()) {
-+                entity.root.teleportSyncSameRegion(pos, yaw, pitch, velocity);
-+            }
-+
-+            if (hasPassengers) {
-+                passengerTree.restore();
-+                // re-add to the tracker once the tree is restored
-+                passengerTree.addTracker();
-+
-+                // adjust entities to final position
-+                passengerTree.adjustRiders(true);
-+
-+                // the tracker clear/add logic is only used in the same region, as the other logic
-+                // performs add/remove from world logic which will also perform add/remove tracker logic
-+            }
-+
++            this.teleportSameDimensionSync(destination, sameWorldTransition);
 +            if (teleportComplete != null) {
 +                teleportComplete.accept(this);
 +            }
 +            return true;
++            // Lumina end - sync same-world teleport
 +        }
 +
 +        EntityTreeNode passengerTree = this.detachPassengers();
@@ -840,6 +831,31 @@
      public @Nullable Entity teleport(TeleportTransition transition) { // Paper - remove param final
          // Paper start - Fix item duplication and teleport issues
          if ((!this.isAlive() || !this.valid) && (transition.newLevel() != this.level)) {
+@@ -4300,6 +_,24 @@
+         return this;
+     }
+ 
++    // Lumina start - See: Entity#teleportSameDimension(ServerLevel, TeleportTransition)
++    protected void teleportSameDimensionSync(final ServerLevel level, final TeleportTransition transition) {
++        for (Entity passenger : this.getPassengers()) {
++            passenger.teleportSameDimensionSync(level, this.calculatePassengerTransition(transition, passenger));
++        }
++
++        ProfilerFiller profiler = Profiler.get();
++        profiler.push("teleportSameDimension");
++        this.teleportSetPosition(PositionMoveRotation.of(transition), transition.relatives());
++        if (!transition.asPassenger()) {
++            this.sendTeleportTransitionToPlayers(level, transition);
++        }
++
++        //transition.postTeleportTransition().onTransition(this); // the caller (Entity#teleportAsync) runs its completion callback instead
++        profiler.pop();
++    }
++    // Lumina end
++
+     private @Nullable Entity teleportCrossDimension(final ServerLevel oldLevel, final ServerLevel newLevel, final TeleportTransition transition) {
+         List<Entity> oldPassengers = this.getPassengers();
+         List<Entity> newPassengers = new ArrayList<>(oldPassengers.size());
 @@ -4437,6 +_,12 @@
          }
      }

@@ -152,7 +152,7 @@
      @Override
      public BlockPos adjustSpawnLocation(final ServerLevel level, final BlockPos spawnSuggestion) {
          CompletableFuture<Vec3> future = PlayerSpawnFinder.findSpawn(level, spawnSuggestion);
-@@ -1595,6 +_,319 @@
+@@ -1595,6 +_,328 @@
              this.seenCredits = true;
          }
      }
@@ -297,6 +297,15 @@
 +            );
 +        }
 +    }
++
++    // Lumina start - See: ServerPlayer#teleport(TeleportTransition), the same-dimension branch (newLevel.dimension() == lastDimension)
++    @Override
++    protected void teleportSameDimensionSync(final ServerLevel level, final TeleportTransition transition) {
++        this.connection.internalTeleport(PositionMoveRotation.of(transition), transition.relatives());
++        this.connection.resetPosition();
++        //transition.postTeleportTransition().onTransition(this); // the caller (Entity#teleportAsync) runs its completion callback instead
++    }
++    // Lumina end
 +
 +    @Override
 +    protected void teleportSyncSameRegion(Vec3 pos, Float yaw, Float pitch, Vec3 velocity) {
